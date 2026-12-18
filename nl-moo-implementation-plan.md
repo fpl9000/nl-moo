@@ -28,7 +28,7 @@ nl-moo/
 ├── internal/world/         object model, perms, invariants, engine, mechanical rules, snapshots (§4, §6)
 ├── internal/contract/      EffectContract, selectors, effects documents, validator (§7.2-7.4)
 ├── internal/store/         SQLite persistence, schema migrations (§5)
-├── internal/bootstrap/     bootstrap database (#0-#13) as embedded data (§12.1)
+├── internal/bootstrap/     bootstrap database (#0-#14) as embedded data (§12.1)
 ├── internal/bus/           event bus, per-session queues, per-room ring buffers (§10)
 ├── internal/telnet/        NEW: telnet IAC filtering and option negotiation, split out for testability
 ├── internal/session/       listener, auth, parser, rendering (§9)
@@ -92,7 +92,7 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M3. Persistence and the bootstrap database
 
-**Builds:** `internal/store` with the §5 schema, schema versioning via SQLite's `PRAGMA user_version` (so later milestones can migrate an existing world), load-on-boot, write-through commit of state plus `events` rows in one SQLite transaction, an in-memory fake implementing the `Store` interface of §14.2, and `internal/bootstrap` describing the initial objects: `#1` root, `#2` archwizard, `#3` room, `#4` exit, `#5` thing, `#6` container, `#7` player, and a starting room. Agents `#9`-`#13` and the NPC prototype `#8` are reserved but not populated until their milestones. Two subcommands: `nl-moo init <db>` and `nl-moo dump <db>` (a readable listing of objects, for checking state without opening `sqlite3`).
+**Builds:** `internal/store` with the §5 schema, schema versioning via SQLite's `PRAGMA user_version` (so later milestones can migrate an existing world), load-on-boot, write-through commit of state plus `events` rows in one SQLite transaction, an in-memory fake implementing the `Store` interface of §14.2, and `internal/bootstrap` describing the initial objects: `#1` root, `#2` archwizard, `#3` room, `#4` exit, `#5` thing, `#6` container, `#7` player, and the starting room `#14` (`$player_start`). Agents `#9`-`#13` and the NPC prototype `#8` are reserved but not populated until their milestones. Two subcommands: `nl-moo init <db>` and `nl-moo dump <db>` (a readable listing of objects, for checking state without opening `sqlite3`).
 
 **Design sections:** §5 (objects, properties, methods, players, events tables), §12.1.
 
@@ -267,7 +267,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 | B9 | Replay cannot reconstruct old executions | §5, §7.7, §17.5 | M8 | Add an append-only `method_versions` table (only the latest version is kept today), and store bindings, arguments and random draws in each `executions` row. Without these, "reproducible from (template, snapshot hash, method version)" is not true. |
 | B10 | Version stamps for location | §6 stamps are per (object, property), but `location` is a column, not a property | M4 | **Decided (Dec 17, 2026):** design §6, "Stamps for location and contents": stamps on (x, location) and (c, contents), so one move bumps three. Suggested default was: Stamp `location` and `contents` like properties. |
 | B11 | "Divergence beyond tolerance" is undefined | §7.5 | M10 | The two passes must agree exactly on the set of ops, objects and properties; numeric values must fall within a tolerance relative to their declared `range`; free-text string writes are ignored, like narration. |
-| B12 | Account creation | §9.2 covers `connect` only | M6 | A config flag for open registration (`create <name> <password>` at the login prompt, off by default) plus a wizard `@make-player`. |
+| B12 | Account creation | §9.2 covers `connect` only | M6 | **Decided (Dec 17, 2026):** design §9.2, "Accounts": wizard `@make-player`, `@wizard`/`@unwizard`, `@newpassword`; `@password`; `open_registration` off by default with a per-address rate limit; self-registered players start with daily budget 0; name rules; `#14` first room named by `$player_start` (§12.1). Suggested default was: A config flag for open registration (`create <name> <password>` at the login prompt, off by default) plus a wizard `@make-player`. |
 | B13 | Telnet details | §9.2 | M6 | UTF-8 only; refuse most telnet options; optionally honor NAWS (window size) as a default for `@set width`. |
 
 ### C. Places where the plan proposes deviating from the design
