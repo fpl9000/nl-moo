@@ -20,7 +20,7 @@ This plan proposes how to build the NL-MOO server described in `llm-moo-design-v
 
 **Name and module path (decided).** The repository is `fpl9000/nl-moo`, public, with Go module path `github.com/fpl9000/nl-moo`. In Go, the module path is the import prefix for every package in the repository (for example `github.com/fpl9000/nl-moo/internal/world`), and by convention it matches the repository's URL so `go install` can fetch it. The server binary is also named `nl-moo`, built from `cmd/nl-moo`. The design calls it `moosd` (§14.1); this plan uses `nl-moo` throughout, and the design's `moosd.toml` config file (§14.4) correspondingly becomes `nl-moo.toml`.
 
-**Layout.** This follows §14.1 closely, with four additions marked NEW:
+**Layout.** This follows §14.1 closely, with six additions marked NEW:
 
 ```
 nl-moo/
@@ -31,6 +31,7 @@ nl-moo/
 ├── internal/bootstrap/     bootstrap database (#0-#14) as embedded data (§12.1)
 ├── internal/bus/           event bus, per-session queues, per-room ring buffers (§10)
 ├── internal/telnet/        NEW: telnet IAC filtering and option negotiation, split out for testability
+├── internal/sshserver/     NEW: SSH listener, host key, pseudo-terminal and window size, line editing (M6b)
 ├── internal/session/       listener, auth, parser, rendering (§9)
 ├── internal/exec/          orchestrator, prompt.go, call graph, budgets, dry-run overlay (§7.7, §8)
 ├── internal/interp/        LLM client, tiering, priority queue, token accounting (§7.5, §15.4)
@@ -51,6 +52,8 @@ Two Go details worth knowing. First, any package under a directory named `intern
 | --- | --- | --- |
 | SQLite without cgo | `modernc.org/sqlite` | §3.1, §5 |
 | Password hashing | `golang.org/x/crypto/argon2` | §13.4 |
+| SSH server | `golang.org/x/crypto/ssh` | §9.2 |
+| Line editing for SSH terminals | `golang.org/x/term` | §9.2 |
 | Config file | `github.com/BurntSushi/toml` | §14.4 |
 | Property schemas | `github.com/santhosh-tekuri/jsonschema` | §4.2 |
 | Snapshot compression | `github.com/klauspost/compress/zstd` | §5 |
@@ -126,7 +129,7 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M6. Telnet sessions, parser and event bus: the first playable world
 
-**Builds:** the TCP listener; `internal/telnet` to strip and answer telnet negotiation bytes (IAC sequences), so raw `telnet` clients work cleanly; login with `connect <player> <password>` against argon2id hashes; a login banner with a short AGPLv3 notice and a link to the source repository, configurable so a modified server can point at its own source (AGPL section 13 requires a modified server to offer its source to the people who use it over the network); the stage-1 grammar of §9.1 with LambdaMOO-style name and alias resolution and disambiguation prompts; dispatch of commands to methods; `say`, `emote`, `whisper`, `page`, `who`, `quit`; `@set width=` and `@set colour=` with line wrapping; and `internal/bus` with bounded per-session queues and room scoping.
+**Builds:** the TCP listener; `internal/telnet` to strip and answer telnet negotiation bytes (IAC sequences), so raw `telnet` clients work cleanly, refusing every option except NAWS, whose window size sets the default wrap width (§9.2, "Connections"); UTF-8 input and output, with invalid input bytes replaced by U+FFFD; login with `connect <player> <password>` against argon2id hashes; a login banner with a short AGPLv3 notice and a link to the source repository, configurable so a modified server can point at its own source (AGPL section 13 requires a modified server to offer its source to the people who use it over the network); the stage-1 grammar of §9.1 with LambdaMOO-style name and alias resolution and disambiguation prompts; dispatch of commands to methods; `say`, `emote`, `whisper`, `page`, `who`, `quit`; `@set width=` and `@set colour=` with line wrapping; and `internal/bus` with bounded per-session queues and room scoping.
 
 **Design sections:** §9.1 stage 1, §9.2, §9.3 (non-`@` commands), §10 items 1-3 (without reconnect catch-up), §13.4 password hashing.
 
@@ -143,6 +146,18 @@ michelle< Fran takes the brass lamp.
 Transcripts live in `testdata/sessions/` and read like the §16 worked example, which makes them good documentation as well as tests. A manual smoke test with real `telnet` against a local `nl-moo` closes the milestone.
 
 **Done when:** you and Michelle (or two terminal windows) can connect, walk between two rooms, take and give objects, and see each other's actions, with no LLM anywhere.
+
+### M6b. The SSH listener
+
+**Builds:** `internal/sshserver`, a second player listener on `golang.org/x/crypto/ssh` that feeds the same session code as telnet (§9.2, "Connections"): password login with the SSH user name as the player name, checked against the same argon2id hash; one interactive session per connection, with commands, SFTP and port and agent forwarding refused; an Ed25519 host key generated on first start and saved at `ssh_host_key`; line editing, echo and history for pseudo-terminal sessions with `golang.org/x/term`, which also redraws a half-typed line when output arrives; the wrap width from the pseudo-terminal request and from resize messages; plain lines with no echo for clients that ask for no pseudo-terminal; the login banner at the start of every session; and the `ssh_listen` setting, empty and so off by default.
+
+**Design sections:** §9.2 "Connections", §13.4, §14.4.
+
+**Tests:** the session-transcript runner gains an SSH mode that connects with the `x/crypto/ssh` client package, so the M6 transcripts can run over SSH unchanged; tests for a wrong password, an unknown player, a refused port-forward request, a resize changing the wrap width, and a host key that stays the same across a restart.
+
+**Done when:** you can connect with Windows' own `ssh` client, play alongside someone on telnet, and see each other's actions.
+
+The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothing depends on it, so it can be built any time after M6.
 
 ### M7. Building commands without the LLM
 
@@ -228,7 +243,7 @@ Transcripts live in `testdata/sessions/` and read like the §16 worked example, 
 
 ### Dependencies at a glance
 
-M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 is a strict chain. M8 needs only M0 and M2, so it can run in parallel with M3-M7. M9 needs M7 and M8. M10, M11, M12 and M13 each need M9; M10 and M11 should precede M12, because hook batching reuses inlining's per-element validation. M14 needs M10 and M11. Parts of M15 can land any time after M6.
+M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 is a strict chain. M6b needs only M6, and nothing waits for it. M8 needs only M0 and M2, so it can run in parallel with M3-M7. M9 needs M7 and M8. M10, M11, M12 and M13 each need M9; M10 and M11 should precede M12, because hook batching reuses inlining's per-element validation. M14 needs M10 and M11. Parts of M15 can land any time after M6.
 
 ## 4. Test strategy across milestones
 
@@ -268,7 +283,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 | B10 | Version stamps for location | §6 stamps are per (object, property), but `location` is a column, not a property | M4 | **Decided (Dec 17, 2026):** design §6, "Stamps for location and contents": stamps on (x, location) and (c, contents), so one move bumps three. Suggested default was: Stamp `location` and `contents` like properties. |
 | B11 | "Divergence beyond tolerance" is undefined | §7.5 | M10 | The two passes must agree exactly on the set of ops, objects and properties; numeric values must fall within a tolerance relative to their declared `range`; free-text string writes are ignored, like narration. |
 | B12 | Account creation | §9.2 covers `connect` only | M6 | **Decided (Dec 17, 2026):** design §9.2, "Accounts": wizard `@make-player`, `@wizard`/`@unwizard`, `@newpassword`; `@password`; `open_registration` off by default with a per-address rate limit; self-registered players start with daily budget 0; name rules; `#14` first room named by `$player_start` (§12.1). Suggested default was: A config flag for open registration (`create <name> <password>` at the login prompt, off by default) plus a wizard `@make-player`. |
-| B13 | Telnet details | §9.2 | M6 | UTF-8 only; refuse most telnet options; optionally honor NAWS (window size) as a default for `@set width`. |
+| B13 | Telnet details | §9.2 | M6 | **Decided (Dec 18, 2026):** design §9.2, "Connections": UTF-8 only; refuse every telnet option except NAWS, whose width is the default for `@set width`; plus an SSH listener with password login, built in M6b. Suggested default was: UTF-8 only; refuse most telnet options; optionally honor NAWS (window size) as a default for `@set width`. |
 
 ### C. Places where the plan proposes deviating from the design
 
