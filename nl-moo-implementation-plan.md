@@ -75,7 +75,7 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M1. Object model, permissions and invariants
 
-**Builds:** `internal/world` types: `ObjID`, `Object`, `Property`, `Method` (data only, no execution), flags, the parent-chain lookup for inherited properties and methods, `perms.go` with the ownership and permission-bit rules, owner-authority evaluation, and the engine invariants (containment remains a tree, no references to recycled objects, players only in rooms or vehicles). Everything is in memory; there is no persistence or concurrency yet.
+**Builds:** `internal/world` types: `ObjID`, `Object`, `Property`, `Method` (data only, no execution), flags (the `Wizard` flag is the only record of wizardhood, §4.1), the built-in text properties `proper`, `plural`, `article` and `pronouns` that every object has (§4.5, "Templates"), the parent-chain lookup for inherited properties and methods, `perms.go` with the ownership and permission-bit rules, owner-authority evaluation, and the engine invariants (containment remains a tree, no references to recycled objects, players only in rooms or vehicles). Everything is in memory; there is no persistence or concurrency yet.
 
 **Design sections:** §4.1, §4.2, §4.4, the invariant paragraph of §6.
 
@@ -85,9 +85,9 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M2. Effects documents, contracts and the validator
 
-**Builds:** `internal/contract`: the `EffectContract` type, the selector language (`this`, `caller`, `this.location`, `caller.location`, explicit IDs, property paths), the effects document type with strict JSON parsing (unknown fields rejected), and validator steps 1 to 4 of §7.4: parse, contract check, independent permission check, invariant and schema check. The validator is a pure function, as §14.2 requires: no I/O, no clock, no randomness.
+**Builds:** `internal/contract`: the `EffectContract` type, including `WriteRule`'s `tolerance` and `compare` fields (§7.5, used from M10) and `Creates`; the selector language with the grammar of §7.8 (a wizard-only `*` wildcard, fan-out with `[*]` only in `Reads`); the effects document type with strict JSON parsing (unknown fields rejected), covering `set_prop`, `move`, `create` with `#new1`-style placeholders (§7.3, "Creating objects"), `call`, and messages with scopes, `exclude` lists and text for one reader (§7.3); and validator steps 1 to 4 of §7.4: parse, contract check, independent permission check, invariant and schema check. The validator is a pure function, as §14.2 requires: no I/O, no clock, no randomness.
 
-**Design sections:** §7.2, §7.3, §7.4 steps 1-4, §4.2 schemas, §13.3.
+**Design sections:** §7.2, §7.3, §7.4 steps 1-4, §7.8, §4.2 schemas, §13.3.
 
 **Tests:** this milestone gets the heaviest testing in the project, as §14.1 says `validate.go` should. Table-driven tests cover each rejection class (out-of-contract write, out-of-range value, wrong type, schema violation, move to an unpermitted destination, contract that claims more than the owner's permissions allow). Go's built-in fuzzing (`go test -fuzz`) feeds the parser and validator random byte strings and mutated valid documents, checking that nothing panics and that no document both fails a permission check and is accepted. The §7.1 brass-lamp contract, including the "moved the player into the genie" misreading, becomes a named regression test.
 
@@ -95,9 +95,9 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M3. Persistence and the bootstrap database
 
-**Builds:** `internal/store` with the §5 schema, schema versioning via SQLite's `PRAGMA user_version` (so later milestones can migrate an existing world), load-on-boot, write-through commit of state plus `events` rows in one SQLite transaction, an in-memory fake implementing the `Store` interface of §14.2, and `internal/bootstrap` describing the initial objects: `#1` root, `#2` archwizard, `#3` room, `#4` exit, `#5` thing, `#6` container, `#7` player, and the starting room `#14` (`$player_start`). Agents `#9`-`#13` and the NPC prototype `#8` are reserved but not populated until their milestones. Two subcommands: `nl-moo init <db>` and `nl-moo dump <db>` (a readable listing of objects, for checking state without opening `sqlite3`).
+**Builds:** `internal/store` with the §5 schema, schema versioning via SQLite's `PRAGMA user_version` (so later milestones can migrate an existing world), load-on-boot, write-through commit of state plus `events` rows in one SQLite transaction, an in-memory fake implementing the `Store` interface of §14.2, and `internal/bootstrap` describing the initial objects: `#-1` nowhere, `#0` the system object, whose properties define the `$name` shortcuts (§12.1, "The system object and `$name`"), `#1` root, `#2` archwizard, `#3` room, `#4` exit, `#5` thing, `#6` container, `#7` player, and the starting room `#14` (`$player_start`). Agents `#9`-`#13` and the NPC prototype `#8` are reserved but not populated until their milestones. Two subcommands: `nl-moo init <db>` and `nl-moo dump <db>` (a readable listing of objects, for checking state without opening `sqlite3`).
 
-**Design sections:** §5 (objects, properties, methods, players, events tables), §12.1.
+**Design sections:** §5 (objects, properties, methods, `method_versions`, players, events tables; `players.quota` is the only record of a player's quota, §4.1; `events` has both `room` and `recipient` columns, §10 "Event scope"), §12.1.
 
 **Tests:** round-trip tests (build a world in memory, commit, reload, compare); atomicity tests that force a failure partway through a commit and check that neither state nor events were written; a test that `Contents` is correctly rebuilt from `location` on load, since §4.1 says it is never stored. Tests use SQLite's in-memory mode, so they leave no files behind.
 
@@ -105,7 +105,7 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M4. The engine: single writer and commit pipeline
 
-**Builds:** the writer goroutine of §14.3, which receives transaction closures on a channel, applies them, commits via the store, and publishes the resulting events; the read path for concurrent readers; per-(object, property) version stamps; and validator steps 5-6 of §7.4 (freshness check, then atomic commit and event emission). A goroutine is Go's lightweight thread, and a channel is its typed, synchronized queue; funnelling every write through one goroutine is how the design gets LambdaMOO's single-threaded simplicity without blocking readers.
+**Builds:** the writer goroutine of §14.3, which receives transaction closures on a channel, applies them, commits via the store, and publishes the resulting events; the read path for concurrent readers; per-(object, property) version stamps, plus the stamps on each object's location and each container's contents that §6 adds; and validator steps 5-6 of §7.4 (freshness check, then atomic commit and event emission). A goroutine is Go's lightweight thread, and a channel is its typed, synchronized queue; funnelling every write through one goroutine is how the design gets LambdaMOO's single-threaded simplicity without blocking readers.
 
 **Design sections:** §6, §7.4 steps 5-6, §14.3.
 
@@ -117,21 +117,21 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M5. Mechanical methods and the core prototypes
 
-**Builds:** `internal/world/mechanical.go`, the evaluator for `MechanicalRule`, and mechanical `look`, `examine`, `take`, `drop`, `give`, `put`, `go` (through exits), and the container's `open`, `close` and `lock` on the bootstrap prototypes. Each rule produces an effects document that passes through the same validator as everything else, as §7.4 insists ("one enforcement path, not two"). Template messages render through `text/template`-style placeholders such as `{actor} takes {object}.` (§10).
+**Builds:** `internal/world/mechanical.go`, the evaluator for `MechanicalRule`, including the expression language, calls as sequence points on the invocation's overlay of pending writes (§4.5 "Calls", §8.6), and the limits of 64 executions and 100,000 steps per call tree; the save-time checks of §4.5, which the bootstrap loader runs too; mechanical `look`, `examine`, `take`, `drop`, `give`, `put`, `go` (through exits), and the container's `open`, `close` and `lock` on the bootstrap prototypes; and `accept` (§4.3), which every move asks of its destination: `#1` refuses everything, `#3` and `#7` accept, and `#6` accepts while open. Exits carry `oleave_msg` and `oarrive_msg` (§4.5, worked example), because whoever causes a change narrates it and the engine narrates no moves (§10). Each rule produces an effects document that passes through the same validator as everything else, as §7.4 insists ("one enforcement path, not two"). Messages render through the templates of §4.5, not Go's `text/template`: `{expr}` placeholders plus text functions such as `the(x)`, `a(x)`, the pronoun forms and `conj(x, v)` for verb agreement.
 
-**Design sections:** §4.3, §7.4 final paragraph, §10 item 4, §12.1.
+**Design sections:** §4.3 (including "Refusing a move: `accept`" and "Names and signatures"), §4.5, §7.4 final paragraph, §8.6, §10 item 4, §12.1.
 
-**Blocking gap:** the design never specifies what a `MechanicalRule` contains beyond "guard conditions over properties plus a fixed effect list with template messages". Section 5 (item B1) proposed a concrete format; it was settled on Dec 16, 2026, and the design's §4.5 now defines `MechanicalRule` (§17 item 9 is closed).
+**Formerly a blocking gap:** the design never specified what a `MechanicalRule` contains beyond "guard conditions over properties plus a fixed effect list with template messages". Section 5 (item B1) proposed a concrete format; it was settled on Dec 16, 2026, and the design's §4.5 now defines `MechanicalRule` (§17 item 9 is closed).
 
-**Tests:** each prototype method tested for its success path and each guard failure (taking something not present, putting a container inside itself, opening a locked container). A test asserts that every mechanical effect is validated, by giving a rule a deliberately out-of-contract effect and checking it is refused.
+**Tests:** each prototype method tested for its success path and each guard failure (taking something not present, putting a container inside itself, opening a locked container). A test asserts that every mechanical effect is validated, by giving a rule a deliberately out-of-contract effect and checking it is refused. Others cover a refusal by `accept`, a call that sees its caller's earlier effects, and a call tree that hits the execution limit.
 
 **Done when:** a Go test can script "Fran takes the lamp, puts it in the chest, closes the chest, walks north" against the engine directly, with correct state and events.
 
 ### M6. Telnet sessions, parser and event bus: the first playable world
 
-**Builds:** the TCP listener; `internal/telnet` to strip and answer telnet negotiation bytes (IAC sequences), so raw `telnet` clients work cleanly, refusing every option except NAWS, whose window size sets the default wrap width (§9.2, "Connections"); UTF-8 input and output, with invalid input bytes replaced by U+FFFD; login with `connect <player> <password>` against argon2id hashes; a login banner with a short AGPLv3 notice and a link to the source repository, configurable so a modified server can point at its own source (AGPL section 13 requires a modified server to offer its source to the people who use it over the network); the stage-1 grammar of §9.1 with LambdaMOO-style name and alias resolution and disambiguation prompts; dispatch of commands to methods; `say`, `emote`, `whisper`, `page`, `who`, `quit`; `@set width=` and `@set colour=` with line wrapping; and `internal/bus` with bounded per-session queues and room scoping.
+**Builds:** the TCP listener; `internal/telnet` to strip and answer telnet negotiation bytes (IAC sequences), so raw `telnet` clients work cleanly, refusing every option except NAWS, whose window size sets the default wrap width (§9.2, "Connections"); UTF-8 input and output, with invalid input bytes replaced by U+FFFD; login with `connect <player> <password>` against argon2id hashes; the account commands of §9.2, "Accounts" (`@make-player`, `@wizard` and `@unwizard`, `@password`, `@newpassword`, and `create <name> <password>` when `open_registration` is on, with its per-address rate limit and name rules); a login banner with a short AGPLv3 notice and a link to the source repository, configurable so a modified server can point at its own source (AGPL section 13 requires a modified server to offer its source to the people who use it over the network); the stage-1 grammar of §9.1 with LambdaMOO-style name and alias resolution and disambiguation prompts; dispatch of commands to methods; `say`, `emote`, `whisper` and `page` as mechanical methods on `#7` (§12.1), `who`, `quit`; `@set width=` and `@set colour=` with line wrapping; and `internal/bus` with bounded per-session queues and the room and recipient scoping of §10, "Event scope".
 
-**Design sections:** §9.1 stage 1, §9.2, §9.3 (non-`@` commands), §10 items 1-3 (without reconnect catch-up), §13.4 password hashing.
+**Design sections:** §9.1 stage 1, §9.2 ("Accounts" and "Connections"), §9.3 (non-`@` commands), §10 items 1-3 and "Event scope" (without reconnect catch-up), §12.1 (`#7`), §13.4 password hashing.
 
 **Tests:** unit tests for the parser and the telnet filter (including byte sequences split across reads, which real clients produce). The main new tool is a **session-transcript runner** in `internal/testkit`: it starts the whole server in-process on a random local port with an in-memory database, connects one or more simulated players, and replays a script such as:
 
@@ -161,7 +161,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M7. Building commands without the LLM
 
-**Builds:** `@create`, `@dig`, `@describe`, `@set`, `@show`, `@methods`, `@chparent`, `@recycle`, `@perms`, `@quota`, and wizard `@chown`, `@freeze`; object quotas; method versioning (the `version` column and the append-only `method_versions` table of §5).
+**Builds:** `@create`, `@dig` (which fills an exit's `oleave_msg` and `oarrive_msg` from its directions), `@describe`, `@set`, `@pronouns`, `@show`, `@methods`, `@chparent`, `@recycle`, `@perms`, `@quota`, and wizard `@chown`, `@freeze`; object quotas; method versioning (the `version` column and the append-only `method_versions` table of §5).
 
 **Design sections:** §9.3 `@`-commands, §12.2 steps 1-3, §12.5 object quota, §4.4.
 
@@ -193,7 +193,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M10. Care levels, verification, budgets and dry runs
 
-**Builds:** the `high`-care second-pass verification and the divergence check of §7.5, "What counts as divergence" (outcomes compared on two overlays, `WriteRule` `tolerance` and `compare`); per-invocation inference budgets (§8.5); per-player daily budgets with degrade-to-mechanical for `routine`/`normal` and queueing for `high` (§12.5); separate builder budget; and `@dryrun` with a copy-on-write overlay (§12.4).
+**Builds:** the `high`-care second-pass verification and the divergence check of §7.5, "What counts as divergence" (outcomes compared on two overlays, `WriteRule` `tolerance` and `compare`); per-invocation inference budgets (§8.5); per-player daily budgets with degrade-to-mechanical for `routine`/`normal` and queueing for `high` (§12.5), where degrading runs the NL method's fallback rule or the nearest ancestor's (§4.3, §4.5) and a wizard raises a budget with `@budget`; the `mechanical_only` switch (§14.4); separate builder budget; and `@dryrun` with a copy-on-write overlay (§12.4).
 
 **Tests:** scripted interpreters returning matching and diverging second passes, covering a number inside and outside its `tolerance`, reworded strings that still agree, a mismatched create, and a one-sided refusal; budget exhaustion mid-invocation; a dry run proven to change neither the database nor any other session's output.
 
@@ -201,21 +201,21 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M11. Method composition: call graph and inlining
 
-**Builds:** static call-graph resolution from `Calls` rules, cycle rejection at save time, inlining into one prompt with an `executions` array validated per element (§8.3), care-crossing splits, greedy snapshot-budget splitting, all-or-nothing commit, and `calls_may_fail` (§8.6). Resumption for dynamic targets (§8.4) is the riskiest part and could slip to a later milestone if it proves awkward.
+**Builds:** call edges resolved when needed rather than kept as a graph (§8.2, "The graph is not static"), with save-time cycle and NL-callee checks as aids for builders; rule trees that start on the writer goroutine and, if they reach an NL method, are abandoned and rerun in the orchestrator (§4.5 "Calls"); the `call_method` tool through which an NL method calls a mechanical one (§8.4, §8.7); inlining into one prompt with an `executions` array validated per element (§8.3), care-crossing splits, greedy snapshot-budget splitting, all-or-nothing commit, and `calls_may_fail` (§8.6). Resumption for dynamic targets (§8.4) is the riskiest part and could slip to a later milestone if it proves awkward.
 
-**Design sections:** §8.1-8.6.
+**Design sections:** §8.1-8.7, §4.5 "Calls".
 
-**Tests:** the vending-machine chain of §8 as fixtures; tests that an inlined callee cannot write its caller's properties even when they share a prompt; budget accounting across fan-out; cycle detection on hand-built graphs.
+**Tests:** the vending-machine chain of §8 as fixtures; tests that an inlined callee cannot write its caller's properties even when they share a prompt; budget accounting across fan-out; cycle detection on hand-built graphs; a rule tree that reaches an NL callee only at run time, through a dynamic target, and is rerun in the orchestrator.
 
 **Done when:** `buy soda` on a three-method chain costs exactly one inference and commits atomically.
 
 ### M12. Hooks and hook-storm mitigation
 
-**Builds:** `on_enter`, `on_exit` and `on_hear` hooks; `triggers` prefiltering; hook rate limits; batched execution of several listeners in one prompt; event coalescing; the one-call semantic classifier; the generic NPC prototype `#8`. `on_tick` is deferred.
+**Builds:** `on_enter`, `on_exit` and `on_hear` hooks, run after the triggering change commits as invocations of their own, with the `event` fields, `caller` rule and payer (`this.owner`) decided in §4.3; coalesced NL hook runs (1.5 seconds of quiet, at most 5 seconds or 10 events, with `event.batch`); the hook depth limit `hook_depth_limit` (default 4) with an hourly diagnostic to the owner; `triggers` prefiltering; hook rate limits; batched execution of several listeners in one prompt; event coalescing; the one-call semantic classifier; the generic NPC prototype `#8`. `on_tick` is deferred.
 
-**Design sections:** §4.3 hooks, §12.1 `#8`, §12.5 hook limits, §15.2.
+**Design sections:** §4.3 hooks ("When hooks run" through "Hooks firing hooks"), §12.1 `#8`, §12.5 hook limits, §14.4, §15.2.
 
-**Tests:** a scripted tavern with six NPCs where a test counts inferences per `say` and asserts the prefilter and batching keep it at zero or one.
+**Tests:** a scripted tavern with six NPCs where a test counts inferences per `say` and asserts the prefilter and batching keep it at zero or one; a burst of three lines that produces one coalesced run; two parrots that stop answering each other at the depth limit; and a whisper that fires no `on_hear`.
 
 **Done when:** an NPC answers in character when spoken to, and idle chatter in a crowded room triggers no inference.
 
@@ -237,7 +237,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M15. Operations hardening
 
-**Builds:** the TLS listener, reconnect catch-up from per-room ring buffers (§10 item 3), retention of execution rows, nightly `VACUUM INTO` backups (§5), `@usage`, hot-object leases (§6), and the structural-sharing read model if benchmarks justify it. Some of these (TLS in particular) can move earlier depending on where the server runs; see question A2.
+**Builds:** the TLS listener, reconnect catch-up from per-room and per-player ring buffers (§10 item 3 and "Event scope"), retention of execution rows, nightly `VACUUM INTO` backups (§5), `@usage`, hot-object leases (§6), and the structural-sharing read model if benchmarks justify it. Some of these (TLS in particular) can move earlier depending on where the server runs; see question A2.
 
 **Done when:** the server can run unattended for a week with backups, bounded log growth and encrypted connections.
 
