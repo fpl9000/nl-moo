@@ -32,7 +32,7 @@ nl-moo/
 ├── internal/bus/           event bus, per-session queues, per-room ring buffers (§10)
 ├── internal/telnet/        NEW: telnet IAC filtering and option negotiation, split out for testability
 ├── internal/sshserver/     NEW: SSH listener, host key, pseudo-terminal and window size, line editing (M6b)
-├── internal/session/       listener, auth, parser, rendering (§9)
+├── internal/session/       listener, auth, parser, built-in @-commands, rendering (§9)
 ├── internal/exec/          orchestrator, prompt.go, call graph, budgets, dry-run overlay (§7.7, §8)
 ├── internal/interp/        LLM client, tiering, priority queue, token accounting (§7.5, §15.4)
 ├── internal/agents/        agent definitions as data (§11)
@@ -129,11 +129,11 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 ### M6. Telnet sessions, parser and event bus: the first playable world
 
-**Builds:** the TCP listener; `internal/telnet` to strip and answer telnet negotiation bytes (IAC sequences), so raw `telnet` clients work cleanly, refusing every option except NAWS, whose window size sets the default wrap width (§9.2, "Connections"); UTF-8 input and output, with invalid input bytes replaced by U+FFFD; login with `connect <player> <password>` against argon2id hashes; the account commands of §9.2, "Accounts" (`@make-player`, `@wizard` and `@unwizard`, `@password`, `@newpassword`, and `create <name> <password>` when `open_registration` is on, with its per-address rate limit and name rules); a login banner with a short AGPLv3 notice and a link to the source repository, configurable so a modified server can point at its own source (AGPL section 13 requires a modified server to offer its source to the people who use it over the network); the stage-1 grammar of §9.1 with LambdaMOO-style name and alias resolution and disambiguation prompts; dispatch of commands to methods, which ignores the `x` bit (§4.4, "Who may call a method"); `say`, `emote`, `whisper` and `page` as mechanical methods on `#7` (§12.1), `who`, `quit`; `@set width=` and `@set colour=` with line wrapping; and `internal/bus` with bounded per-session queues and the room and recipient scoping of §10, "Event scope".
+**Builds:** the TCP listener; `internal/telnet` to strip and answer telnet negotiation bytes (IAC sequences), so raw `telnet` clients work cleanly, refusing every option except NAWS, whose window size sets the default wrap width (§9.2, "Connections"); UTF-8 input and output, with invalid input bytes replaced by U+FFFD; login with `connect <player> <password>` against argon2id hashes; built-in commands as Go code matched on the first word of a line before any method search (§9.1, "Built-in commands come first"; §9.3, "Built-in commands and methods"), starting with the account commands of §9.2, "Accounts" (`@make-player`, `@wizard` and `@unwizard`, `@password`, `@newpassword`, and `create <name> <password>` when `open_registration` is on, with its per-address rate limit and name rules), where the wizard-only ones read the typing player's `Wizard` flag on the writer goroutine and refuse with "Only wizards may do that." before doing anything; a login banner with a short AGPLv3 notice and a link to the source repository, configurable so a modified server can point at its own source (AGPL section 13 requires a modified server to offer its source to the people who use it over the network); the stage-1 grammar of §9.1 with LambdaMOO-style name and alias resolution and disambiguation prompts; dispatch of commands to methods, which ignores the `x` bit (§4.4, "Who may call a method"); `say`, `emote`, `whisper` and `page` as mechanical methods on `#7` (§12.1), `who`, `quit`; `@set width=` and `@set colour=` with line wrapping; and `internal/bus` with bounded per-session queues and the room and recipient scoping of §10, "Event scope".
 
-**Design sections:** §9.1 stage 1, §9.2 ("Accounts" and "Connections"), §9.3 (non-`@` commands), §10 items 1-3 and "Event scope" (without reconnect catch-up), §12.1 (`#7`), §13.4 password hashing.
+**Design sections:** §9.1 stage 1, §9.2 ("Accounts" and "Connections"), §9.3 (non-`@` commands, and "Built-in commands and methods" for the account built-ins), §10 items 1-3 and "Event scope" (without reconnect catch-up), §12.1 (`#7`), §13.4 password hashing.
 
-**Tests:** unit tests for the parser and the telnet filter (including byte sequences split across reads, which real clients produce). The main new tool is a **session-transcript runner** in `internal/testkit`: it starts the whole server in-process on a random local port with an in-memory database, connects one or more simulated players, and replays a script such as:
+**Tests:** unit tests for the parser and the telnet filter (including byte sequences split across reads, which real clients produce); tests that each wizard-only account command is refused for a non-wizard and changes nothing, and that a room method named like a built-in never receives the line. The main new tool is a **session-transcript runner** in `internal/testkit`: it starts the whole server in-process on a random local port with an in-memory database, connects one or more simulated players, and replays a script such as:
 
 ```
 @player fran secret
@@ -161,13 +161,13 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M7. Building commands without the LLM
 
-**Builds:** `@create`, `@dig` (which fills an exit's `oleave_msg` and `oarrive_msg` from its directions), `@describe`, `@set`, `@pronouns`, `@show`, `@methods`, `@chparent`, `@recycle`, `@perms`, `@quota`, and wizard `@chown`, `@freeze`; the `x` defaults of §4.4 (a new method starts with `x` clear, and an override starts with the overridden method's bit) and `@program`'s save-time warnings on calls to non-`x` methods and on methods with both `x` and a command signature; object quotas; method versioning (the `version` column and the append-only `method_versions` table of §5).
+**Builds:** the building commands as Go built-ins that check the typing player against §4.4 with `perms.go`, not as methods (§9.3, "Built-in commands and methods"): `@create`, `@dig` (which fills an exit's `oleave_msg` and `oarrive_msg` from its directions), `@describe`, `@set`, `@pronouns`, `@show`, `@methods`, `@chparent`, `@recycle`, `@perms`, `@quota` alone for every player, and wizard-only `@quota` naming a player, `@chown` and `@freeze`; `@program`'s rejection of a method whose name or alias is a built-in's name, while names and aliases starting with `@` are otherwise allowed, so builders can add `@`-commands of their own as methods; the `x` defaults of §4.4 (a new method starts with `x` clear, and an override starts with the overridden method's bit) and `@program`'s save-time warnings on calls to non-`x` methods and on methods with both `x` and a command signature; object quotas; method versioning (the `version` column and the append-only `method_versions` table of §5).
 
-**Design sections:** §9.3 `@`-commands, §12.2 steps 1-3, §12.5 object quota, §4.4.
+**Design sections:** §9.3 `@`-commands and "Built-in commands and methods", §12.2 steps 1-3, §12.5 object quota, §4.4.
 
-**Interim authoring command (approved):** in the design, methods are written only through the Programmer conversation of §11.1, which arrives at M14. Testing NL methods from M9 onward needs a way to install a body, contract and reads directly, so M7 adds a wizard-only `@program/raw <obj>.<method>` that accepts the three parts as text. It stays afterwards as a power-user tool, in the spirit of LambdaMOO's line editor. You approved this deviation from §11.1 on Nov 16.
+**Interim authoring command (approved):** in the design, methods are written only through the Programmer conversation of §11.1, which arrives at M14. Testing NL methods from M9 onward needs a way to install a body, contract and reads directly, so M7 adds a wizard-only `@program/raw <obj>.<method>`, a built-in with the same `Wizard` flag check, that accepts the three parts as text. It stays afterwards as a power-user tool, in the spirit of LambdaMOO's line editor. You approved this deviation from §11.1 on Nov 16.
 
-**Tests:** session transcripts for a builder creating a room, digging an exit, creating a parented container, and hitting quota; permission refusals for non-owners and frozen objects.
+**Tests:** session transcripts for a builder creating a room, digging an exit, creating a parented container, and hitting quota; permission refusals for non-owners and frozen objects; a non-wizard refused by each wizard-only built-in of M7; a builder's own `@`-method reached by typing it, and `@program` refusing a method named like a built-in.
 
 **Done when:** a non-wizard player can build a small area of rooms, exits and containers that persists across a server restart.
 
@@ -193,7 +193,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M10. Care levels, verification, budgets and dry runs
 
-**Builds:** the `high`-care second-pass verification and the divergence check of §7.5, "What counts as divergence" (outcomes compared on two overlays, `WriteRule` `tolerance` and `compare`); per-invocation inference budgets (§8.5); per-player daily budgets with degrade-to-mechanical for `routine`/`normal` and queueing for `high` (§12.5), where degrading runs the NL method's fallback rule or the nearest ancestor's (§4.3, §4.5) and a wizard raises a budget with `@budget`; the `mechanical_only` switch (§14.4); separate builder budget; and `@dryrun` with a copy-on-write overlay (§12.4).
+**Builds:** the `high`-care second-pass verification and the divergence check of §7.5, "What counts as divergence" (outcomes compared on two overlays, `WriteRule` `tolerance` and `compare`); per-invocation inference budgets (§8.5); per-player daily budgets with degrade-to-mechanical for `routine`/`normal` and queueing for `high` (§12.5), where degrading runs the NL method's fallback rule or the nearest ancestor's (§4.3, §4.5) and a wizard raises a budget with `@budget`, a wizard-only built-in (§9.3); wizard-only `@tier`, once the design defines its arguments; the `mechanical_only` switch (§14.4); separate builder budget; and `@dryrun` with a copy-on-write overlay (§12.4).
 
 **Tests:** scripted interpreters returning matching and diverging second passes, covering a number inside and outside its `tolerance`, reworded strings that still agree, a mismatched create, and a one-sided refusal; budget exhaustion mid-invocation; a dry run proven to change neither the database nor any other session's output.
 
@@ -221,7 +221,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M13. Stage-2 parser and learned aliases
 
-**Builds:** the `routine`-tier fallback parse of §9.1, confirmation echoes for a player's first few uses, and persistent personal aliases.
+**Builds:** the `routine`-tier fallback parse of §9.1, which resolves a line only to a method and never to a built-in command (§9.3), confirmation echoes for a player's first few uses, and persistent personal aliases.
 
 **Tests:** scripted parses for hits, misses and ambiguous inputs; a test that a learned alias costs no inference on reuse.
 
@@ -229,7 +229,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M14. The Programmer agent and conversational `@program`
 
-**Builds:** the session-scoped `conversation` binding (§11.3), the `propose` effect of §11.3 ("The `propose` effect": the `Proposes` contract field, `save_method`, one pending proposal per session with a diff and a yes/no prompt, a 10-minute expiry, and commit as a new invocation with the confirming player's authority after revalidation), save-time lint memoized by (body, contract) hash (§12.2), the Programmer `#9` as frozen wizard-owned data, and `@program` as the conversation of §11.1, including `mechanize` suggestions.
+**Builds:** the session-scoped `conversation` binding (§11.3), the `propose` effect of §11.3 ("The `propose` effect": the `Proposes` contract field, `save_method`, one pending proposal per session with a diff and a yes/no prompt, a 10-minute expiry, and commit as a new invocation with the confirming player's authority after revalidation), save-time lint memoized by (body, contract) hash (§12.2), the Programmer `#9` as frozen wizard-owned data, and `@program` as a built-in that starts the conversation of §11.1 and hands it to `#9`'s methods, including `mechanize` suggestions.
 
 **Tests:** replay cassettes of whole `@program` conversations; a test that the Programmer cannot save a method without an accepted `propose`; tests that an accepted proposal is refused when it writes something the confirming player may not, that a proposal made stale by another player's change is refused at confirmation, that a line other than `yes` or `no` cancels the proposal and runs as a command, and that a non-wizard method's `propose` is rejected; lint memoization hit tests.
 
@@ -237,7 +237,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M15. Operations hardening
 
-**Builds:** the TLS listener, reconnect catch-up from per-room and per-player ring buffers (§10 item 3 and "Event scope"), retention of execution rows, nightly `VACUUM INTO` backups (§5), `@usage`, hot-object leases (§6), and the structural-sharing read model if benchmarks justify it. Some of these (TLS in particular) can move earlier depending on where the server runs; see question A2.
+**Builds:** the TLS listener, reconnect catch-up from per-room and per-player ring buffers (§10 item 3 and "Event scope"), retention of execution rows, nightly `VACUUM INTO` backups (§5), wizard-only `@usage` (§9.3), hot-object leases (§6), and the structural-sharing read model if benchmarks justify it. Some of these (TLS in particular) can move earlier depending on where the server runs; see question A2.
 
 **Done when:** the server can run unattended for a week with backups, bounded log growth and encrypted connections.
 
@@ -284,6 +284,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 | B11 | "Divergence beyond tolerance" is undefined | §7.5 | M10 | **Decided (Dec 18, 2026):** design §7.5, "What counts as divergence": outcomes compared on two overlays; numbers exact unless a `WriteRule` sets an absolute `tolerance`; string contents ignored unless `compare: "exact"`; first pass commits; plus `fizzle_msg` on `#1` for what the player sees (§7.4). Suggested default was: The two passes must agree exactly on the set of ops, objects and properties; numeric values must fall within a tolerance relative to their declared `range`; free-text string writes are ignored, like narration. |
 | B12 | Account creation | §9.2 covers `connect` only | M6 | **Decided (Dec 17, 2026):** design §9.2, "Accounts": wizard `@make-player`, `@wizard`/`@unwizard`, `@newpassword`; `@password`; `open_registration` off by default with a per-address rate limit; self-registered players start with daily budget 0; name rules; `#14` first room named by `$player_start` (§12.1). Suggested default was: A config flag for open registration (`create <name> <password>` at the login prompt, off by default) plus a wizard `@make-player`. |
 | B13 | Telnet details | §9.2 | M6 | **Decided (Dec 18, 2026):** design §9.2, "Connections": UTF-8 only; refuse every telnet option except NAWS, whose width is the default for `@set width`; plus an SSH listener with password login, built in M6b. Suggested default was: UTF-8 only; refuse most telnet options; optionally honor NAWS (window size) as a default for `@set width`. |
+| B14 | Who may program | §9.3, §17 item 14 | M14 | **Open (added Dec 19, 2026):** design §9.3 has no programmer bit, so any player may `@program`. Fran suggested `@program` on a `$wizard` prototype so only wizards could program, and prefers to design an in-world mechanism later; the design has no `$wizard`, and wizard-only programming conflicts with goal 2. Suggested default: no limit for the first release, with budgets bounding cost. |
 
 ### C. Places where the plan proposes deviating from the design
 
