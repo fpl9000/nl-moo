@@ -10,7 +10,7 @@ This repository is at milestone **M1**: the in-memory object model in `internal/
 
 ## Documents
 
-- [`nl-moo-implementation-plan.md`](nl-moo-implementation-plan.md) is the plan of record: sixteen milestones, M0 to M15, each ending in a pull request. Changes to the plan land as edits to that file.
+- [`nl-moo-implementation-plan.md`](nl-moo-implementation-plan.md) is the plan of record: seventeen milestones, M0 to M15 plus M6b, each ending in a pull request. Changes to the plan land as edits to that file.
 - [`docs/decisions.md`](docs/decisions.md) is a running log of decisions made along the way, including answers to the specification gaps the plan lists.
 - The design itself is [`llm-moo-design-v2.md`](https://github.com/fpl9000/ai-docs/blob/main/llm-moo-design-v2.md) in the `fpl9000/ai-docs` repository. Section references such as §7.4 in the plan point into it.
 
