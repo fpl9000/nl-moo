@@ -237,9 +237,9 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M15. Operations hardening
 
-**Builds:** the TLS listener, reconnect catch-up from per-room and per-player ring buffers (§10 item 3 and "Event scope"), retention of execution rows, nightly `VACUUM INTO` backups (§5), wizard-only `@usage`, `@usage PLAYER` and `@usage OBJECT`, printing the day's and the last seven days' spend, highest first (§9.3, "Arguments of the other built-ins"), hot-object leases (§6), and the structural-sharing read model if benchmarks justify it. Some of these (TLS in particular) can move earlier depending on where the server runs; see question A2.
+**Builds:** reconnect catch-up from per-room and per-player ring buffers (§10 item 3 and "Event scope"), retention of execution rows, nightly `VACUUM INTO` backups (§5), wizard-only `@usage`, `@usage PLAYER` and `@usage OBJECT`, printing the day's and the last seven days' spend, highest first (§9.3, "Arguments of the other built-ins"), hot-object leases (§6), and the structural-sharing read model if benchmarks justify it. There is no TLS listener (design §13.4, decided Dec 21, 2026): the SSH listener of M6b is the encrypted way in.
 
-**Done when:** the server can run unattended for a week with backups, bounded log growth and encrypted connections.
+**Done when:** the server can run unattended for a week with backups and bounded log growth, with players connecting over SSH.
 
 ### Dependencies at a glance
 
@@ -262,7 +262,7 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 is a strict chain. M6b needs
 ### A. Decisions needed before M0
 
 - **A1. Repository (decided).** Public `fpl9000/nl-moo`, module `github.com/fpl9000/nl-moo`, binary `nl-moo`, licensed AGPLv3. Because AGPLv3 section 13 requires a modified server to offer its source to everyone who uses it over the network, M6 adds a login banner with a source link.
-- **A2. Where the server runs (decided).** Windows first, and it must stay usable on Linux. CI therefore tests on both, and platform-specific code is isolated as described in section 2. TLS stays at M15 unless you expose the server beyond your own machine sooner.
+- **A2. Where the server runs (decided).** Windows first, and it must stay usable on Linux. CI therefore tests on both, and platform-specific code is isolated as described in section 2. Players who reach the server from beyond your own machine connect over SSH (M6b); there is no TLS listener (decided Dec 21, 2026).
 - **A3. API key handling (decided).** `nl-moo.toml` names the environment variable that holds the Anthropic API key (for example `api_key_env = "ANTHROPIC_API_KEY"`) and never holds the key itself, so the key cannot land in the repository. The server reads the variable once at startup. My suggested default: if the variable is unset or empty, `nl-moo` starts in `mechanical_only` mode and says so in its log, rather than refusing to start. Live tests read the same variable, and the key should never be pasted into chat.
 
 ### B. Specification gaps to settle before the milestone that needs them
@@ -302,6 +302,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 | B29 | The design said wizards may raise the step and execution limits, but nothing let them | §4.5 | M5 | **Decided (Dec 21, 2026):** design §4.5, "Limits": both limits are fixed constants in this version, raised by no one; a world-wide `nl-moo.toml` setting can be added later if a real world reaches one. Raised by the Dec 21 review of this plan against the design. |
 | B30 | Learned aliases had no storage, the stage-2 echo no count, and the stage-2 switch no setting name | §9.1, §14.4, §18.4 | M13 | **Decided (Dec 21, 2026):** learned aliases deferred to design §18.4; every stage-2 parse echoed in one line; setting `parser_stage2`, on by default, with a stage-1 miss printing "I don't understand that." when off. Raised by the Dec 21 review of this plan against the design. |
 | B31 | The Programmer's dry run had no way to happen, and `save_method` left out a new method's signature, aliases, bits and budget | §11.1, §11.3 | M14 | **Decided (Dec 21, 2026):** design §11.3, "The `propose` effect": the proposal prompt takes `try <command>`, which runs the command on an overlay holding the whole proposal, as the player, commits nothing, charges the builder budget and leaves the proposal pending; `save_method` carries every `methods` column but `owner` and `version`, with default bits for a new method and current bits for an existing one, all shown in the diff. Raised by the Dec 21 review of this plan against the design. |
+| B32 | M15 built a TLS listener whose settings the design never named | §13.4, §14.4, §18.1 | M15 | **Decided (Dec 21, 2026):** design §13.4: no TLS listener; the SSH listener (M6b) is the encrypted way in, and an operator who wants TLS can put `stunnel` or a reverse proxy in front of the telnet port. Whether a custom client's port uses TLS stays open in §18.1. Raised by the Dec 21 review of this plan against the design. |
 
 ### C. Places where the plan proposes deviating from the design
 
