@@ -219,13 +219,13 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 **Done when:** an NPC answers in character when spoken to, and idle chatter in a crowded room triggers no inference.
 
-### M13. Stage-2 parser and learned aliases
+### M13. Stage-2 parser
 
-**Builds:** the `routine`-tier fallback parse of §9.1, which resolves a line only to a method and never to a built-in command (§9.3) or to a method whose contract sets `RunsAs: player` (§4.4, "Acting as the typing player"), which are left out of its prompt and discarded if named, confirmation echoes for a player's first few uses, and persistent personal aliases.
+**Builds:** the `routine`-tier fallback parse of §9.1, which resolves a line only to a method and never to a built-in command (§9.3) or to a method whose contract sets `RunsAs: player` (§4.4, "Acting as the typing player"), which are left out of its prompt and discarded if named, a one-line echo of every stage-2 parse such as "(You meant: rub the brass lamp.)", and the `parser_stage2` setting in `nl-moo.toml` (on by default; off makes a stage-1 miss print "I don't understand that." and spend nothing). Learned aliases are deferred to design §18.4 (decided Dec 21, 2026).
 
-**Tests:** scripted parses for hits, misses and ambiguous inputs; a scripted parse that names `@describe` and is discarded; a test that a learned alias costs no inference on reuse.
+**Tests:** scripted parses for hits, misses and ambiguous inputs; a scripted parse that names `@describe` and is discarded; the echo on every stage-2 parse, not only the first; and a miss with `parser_stage2` off that spends no inference.
 
-**Done when:** §16 step 6's "ask genie for a wish" resolves and offers to become an alias.
+**Done when:** §16 step 6's "ask genie for a wish" resolves and is echoed to the player.
 
 ### M14. The Programmer agent and conversational `@program`
 
@@ -300,6 +300,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 | B27 | `@show` and `@methods` were "subject to the `r` bit", but methods had no `r` bit | §4.4, §9.3 | M7 | **Decided (Dec 21, 2026):** design §4.4, "Who may read a method": methods get an `r` bit beside `x`, set by default (overrides and shipped methods included); clearing it hides the body, rule and `Reads` from all but the owner and wizards; name, aliases, signature, owner, bits and contract stay visible; the engine ignores it; the Librarian indexes only readable methods. Raised by the Dec 21 review of this plan against the design. |
 | B28 | The world budget had no setting, the per-room hook cap no number, and budgets no unit | §4.3, §12.5, §14.4 | M10, M12 | **Decided (Dec 21, 2026):** design §12.5: budgets count inferences; `nl-moo.toml` keys `default_quota` (20), `default_daily_budget` (200), `builder_daily_budget` (100), `world_daily_budget` (1,000), `hook_rate_per_object` (6/min), `hook_burst` (3), `hook_rate_per_room` (20/min, burst 6, room plus direct contents); only NL hook runs count; a run over a limit is skipped. Raised by the Dec 21 review of this plan against the design. |
 | B29 | The design said wizards may raise the step and execution limits, but nothing let them | §4.5 | M5 | **Decided (Dec 21, 2026):** design §4.5, "Limits": both limits are fixed constants in this version, raised by no one; a world-wide `nl-moo.toml` setting can be added later if a real world reaches one. Raised by the Dec 21 review of this plan against the design. |
+| B30 | Learned aliases had no storage, the stage-2 echo no count, and the stage-2 switch no setting name | §9.1, §14.4, §18.4 | M13 | **Decided (Dec 21, 2026):** learned aliases deferred to design §18.4; every stage-2 parse echoed in one line; setting `parser_stage2`, on by default, with a stage-1 miss printing "I don't understand that." when off. Raised by the Dec 21 review of this plan against the design. |
 
 ### C. Places where the plan proposes deviating from the design
 
@@ -310,7 +311,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 
 ### Deliberately out of scope for the first release
 
-The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shelved proposals (§18.2); in-world mail (§18.3); `on_tick` hooks; the model-migration replay harness (§17.5), deferred until a model the world uses is about to be retired, though B9 keeps the door open by making past prompts rebuildable; automatic mechanization (§17.4); a custom client (§17.2); and persisted agent transcripts (§17.7). Any of these appearing in a milestone PR should be treated as scope creep and called out.
+The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shelved proposals (§18.2); in-world mail (§18.3); learned aliases (§18.4); `on_tick` hooks; the model-migration replay harness (§17.5), deferred until a model the world uses is about to be retired, though B9 keeps the door open by making past prompts rebuildable; automatic mechanization (§17.4); a custom client (§17.2); and persisted agent transcripts (§17.7). Any of these appearing in a milestone PR should be treated as scope creep and called out.
 
 ## 6. Risks
 
