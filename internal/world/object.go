@@ -124,22 +124,35 @@ func (p PropPerms) String() string {
 	return b.String()
 }
 
-// MethodPerms is the permission bit set of a method. The design defines only
-// one bit (§4.3, §4.4).
+// MethodPerms is the permission bit set of a method: x and, since M5, r (§4.3,
+// §4.4).
 type MethodPerms uint8
 
 const (
-	// MethodExec ("x"): anyone may call the method. Without it, only the
-	// method's owner and wizards may.
+	// MethodExec ("x"): anyone's code may call the method. Without it, only
+	// code whose method's owner owns this one or is a wizard may (§4.4,
+	// "Who may call a method"). Typed commands ignore it.
 	MethodExec MethodPerms = 1 << iota
+	// MethodRead ("r"): anyone may read the method's body, rule and Reads.
+	// Without it, only the method's owner and wizards may (§4.4, "Who may
+	// read a method"; plan B27). It is bit 1 of methods.perms, added in M5
+	// before any database held a method, and it is set on every new method
+	// (World.SetMethod) and on every shipped method. Nothing honors it until
+	// M7's @show; the engine never reads it.
+	MethodRead
 )
 
-// String renders the bits, "x" or "".
+// String renders the bits in LambdaMOO's order, for example "rx", or ""
+// when none is set.
 func (p MethodPerms) String() string {
-	if p&MethodExec != 0 {
-		return "x"
+	var b strings.Builder
+	if p&MethodRead != 0 {
+		b.WriteByte('r')
 	}
-	return ""
+	if p&MethodExec != 0 {
+		b.WriteByte('x')
+	}
+	return b.String()
 }
 
 // CareLevel says how much a method's outcome matters, which selects the model

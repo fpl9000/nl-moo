@@ -23,7 +23,8 @@ func contentsOf(t *testing.T, w *World, obj ObjID) []ObjID {
 }
 
 // TestMoveMaintainsContents: Move keeps Contents the exact inverse of
-// Location, in arrival order.
+// Location, in object-number order whatever the order of arrival (§7.8,
+// "Order of contents"; M1 rework item R3).
 func TestMoveMaintainsContents(t *testing.T) {
 	f := newFixture(t)
 	box := f.create(t, Nothing, f.owner, "box", 0)
@@ -33,8 +34,8 @@ func TestMoveMaintainsContents(t *testing.T) {
 	for _, x := range []ObjID{b, a, c} {
 		must(t, f.w.Move(x, box))
 	}
-	if got := contentsOf(t, f.w, box); !slices.Equal(got, []ObjID{b, a, c}) {
-		t.Fatalf("contents = %v, want arrival order [%v %v %v]", got, b, a, c)
+	if got := contentsOf(t, f.w, box); !slices.Equal(got, []ObjID{a, b, c}) {
+		t.Fatalf("contents = %v, want object-number order [%v %v %v]", got, a, b, c)
 	}
 	must(t, f.w.Move(a, Nothing))
 	if got := contentsOf(t, f.w, box); !slices.Equal(got, []ObjID{b, c}) {

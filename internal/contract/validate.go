@@ -26,19 +26,17 @@ package contract
 // it is given and never changes it, does no I/O, and reads no clock and no
 // random source, so the same input always gives the same outcome.
 //
-// What M2's validator leaves to later milestones, because the machinery it
-// needs arrives there:
-//
-//   - a move's call to the destination's accept method (§4.3), and the
-//     permission checks on a call (the callee's x bit, no call to a
-//     system: method, RunsAs callees, the callee exists; §4.4), arrive with
-//     the evaluator at M5;
-//   - a callee's own execution at a call: Validate checks the call against
-//     the contract and goes on as if the callee changed nothing, which is
-//     right for a document checked on its own, and M5 and M8 interleave the
-//     callees' documents;
-//   - the recount of the quota at commit and the read-set stamps, which the
-//     engine (M4) does by validating again against the current world.
+// Since M5 the validator also checks the permission rules of a call (the
+// callee exists, is not a system: method, and passes the x check or, for a
+// callee that acts as the typing player, is called by an execution acting as
+// that player; §4.4), and asks the destination's accept method before a move
+// (§4.3) through Input.Accept, which the evaluator supplies so that this
+// package need not run rules itself. Validate checks a whole document whose
+// callees changed nothing, which is right for a document checked on its own;
+// a call tree, whose callees run between the runs of their caller, is
+// validated one run at a time with a Session (session.go). The recount of
+// the quota at commit and the read-set stamps belong to the engine (M4),
+// which validates again against the current world.
 
 import (
 	"bytes"
@@ -99,6 +97,28 @@ type Input struct {
 	// create (§7.3, check 3). nil means State, whose accounts hold the
 	// players table (§5); a test may supply a FixedQuota instead.
 	Quotas QuotaSource
+	// Accept, if set, runs the destination's accept method before a move
+	// into anything but #-1 (§4.3, "Refusing a move"), except when the
+	// principal is a wizard and the method does not act as the typing
+	// player. nil skips the check, as M2 did; the evaluator (internal/mech)
+	// always sets it.
+	Accept AcceptFunc
+}
+
+// AcceptFunc asks dest's accept method whether obj may move into it (§4.3).
+// state is the overlay as it stands just before the move. caller is the
+// caller of the execution making the move, and by is that execution's this
+// (accept's event.by). It returns nil to allow the move, an *AcceptRefusal
+// to refuse it, or an error when accept itself failed, which is a failure of
+// the invocation, not a refusal. It must not change state.
+type AcceptFunc func(state *world.World, obj, dest, caller, by world.ObjID) (*AcceptRefusal, error)
+
+// AcceptRefusal is accept's refusal of a move: its reason, and the messages
+// the caller of the moving execution receives in place of that execution's
+// own (§4.3, "What a refusal does"), already resolved.
+type AcceptRefusal struct {
+	Reason   string
+	Messages []ResolvedMessage
 }
 
 // Outcome is the validator's verdict on a document, with the document
@@ -112,6 +132,11 @@ type Outcome struct {
 	// Refusal is what the typing player reads when the verdict is Refused,
 	// such as "You may not change the description of the brass lamp."
 	Refusal string
+	// RefusalMessages are the messages of a refusal by the destination's
+	// accept method (§4.3), which the caller receives in place of the
+	// refused execution's own. They are set only when the verdict is
+	// Refused because accept refused a move.
+	RefusalMessages []ResolvedMessage
 
 	// The rest is set only when the verdict is Accepted.
 
@@ -148,6 +173,9 @@ type ResolvedEffect struct {
 	Value  json.RawMessage // set_prop: the value, placeholders replaced by numbers
 	// Args are a call's arguments, placeholders replaced by numbers.
 	Args map[string]json.RawMessage
+	// MayRefuse is set on a call that some CallRule marked may_refuse
+	// covers, so that its caller sees a refusal and goes on (§8.6).
+	MayRefuse bool
 }
 
 // ResolvedMessage is a message with its scope and exclusions resolved.
@@ -174,9 +202,10 @@ func ValidateText(in Input, raw []byte) *Outcome {
 // failure is how the steps report a verdict other than Accepted; run turns
 // it into the Outcome.
 type failure struct {
-	verdict Verdict
-	detail  string
-	refusal string
+	verdict  Verdict
+	detail   string
+	refusal  string
+	messages []ResolvedMessage // accept's messages, for a refused move
 }
 
 func (f *failure) Error() string { return f.detail }
@@ -213,6 +242,12 @@ type resolution struct {
 
 // Validate runs steps 2 to 4 of §7.4 on in.Doc and returns the verdict.
 func Validate(in Input) *Outcome {
+	v := newValidation(in)
+	return v.outcome(v.run())
+}
+
+// newValidation prepares the state of one validation.
+func newValidation(in Input) *validation {
 	v := &validation{
 		in:        in,
 		c:         in.Contract,
@@ -233,54 +268,58 @@ func Validate(in Input) *Outcome {
 		v.quotas = in.State
 	}
 	v.counts = make([]int, len(v.c.Creates))
+	return v
+}
 
-	if err := v.run(); err != nil {
+// outcome turns the error that ended a validation, or nil, into its
+// Outcome.
+func (v *validation) outcome(err error) *Outcome {
+	if err != nil {
 		var f *failure
 		if !errors.As(err, &f) {
 			f = &failure{verdict: RejectedInvariant, detail: err.Error()}
 		}
-		return &Outcome{Verdict: f.verdict, Detail: f.detail, Refusal: f.refusal}
+		return &Outcome{Verdict: f.verdict, Detail: f.detail, Refusal: f.refusal, RefusalMessages: f.messages}
 	}
 	v.out.Verdict = Accepted
 	v.out.After = v.scratch
 	return v.out
 }
 
-func (v *validation) run() error {
+// start checks what every validation needs before its first effect, and
+// sets the scratch world and the view to the input state.
+func (v *validation) start() error {
 	in := v.in
-	if in.State == nil || in.Doc == nil {
-		return reject(RejectedParse, "no world state or no document to validate")
+	if in.State == nil {
+		return reject(RejectedParse, "no world state to validate against")
 	}
 	if in.ActingAsPlayer != (v.c.RunsAs == RunsAsPlayer) {
 		return reject(RejectedContract, "the method acts as the typing player only when its contract sets runs_as \"player\" and it runs for a typed command")
 	}
 	v.scratch = in.State.Fork()
 	v.view = in.State
-	effects := in.Doc.Effects
+	return nil
+}
+
+func (v *validation) run() error {
+	if v.in.Doc == nil {
+		return reject(RejectedParse, "no world state or no document to validate")
+	}
+	if err := v.start(); err != nil {
+		return err
+	}
+	effects := v.in.Doc.Effects
 	for start := 0; start < len(effects); {
 		// A run is the effects up to and including the next call: the call
 		// is a sequence point, and what follows it sees the state the
-		// callee left (§8.6).
+		// callee left (§8.6). A document checked on its own treats each
+		// callee as changing nothing.
 		end := start
 		for end < len(effects)-1 && effects[end].Op != OpCall {
 			end++
 		}
-		run := effects[start : end+1]
-
-		// Freeze the state at this sequence point. view adds the run's new
-		// objects, so that selectors may name them, and scratch goes on
-		// from the frozen state; neither changes the frozen world, which
-		// is what Fork requires.
-		frozen := v.scratch
-		v.view = frozen.Fork()
-		v.scratch = frozen.Fork()
-		v.cache = map[string]resolution{}
-		v.precreate(run)
-
-		for i, e := range run {
-			if err := v.effect(start+i, e); err != nil {
-				return err
-			}
+		if err := v.runEffects(start, effects[start:end+1]); err != nil {
+			return err
 		}
 		start = end + 1
 	}
@@ -288,17 +327,59 @@ func (v *validation) run() error {
 	// the state it left. (Nothing changes scratch after this, so reading it
 	// as the view is safe.)
 	if n := len(effects); n > 0 && effects[n-1].Op == OpCall {
-		v.view = v.scratch
-		v.cache = map[string]resolution{}
+		v.resume(v.scratch)
 	}
-	for i, m := range in.Doc.Messages {
-		if err := v.message(i, m); err != nil {
-			return err
-		}
+	if err := v.messages(0, v.in.Doc.Messages); err != nil {
+		return err
 	}
 	// The returned value is checked last, so that a placeholder in it has
 	// been replaced by the new object's number first.
-	return v.checkReturn()
+	return v.checkReturn(v.in.Doc.Result, v.in.Doc.Value)
+}
+
+// runEffects checks one run of effects, the effects from one sequence point
+// up to and including the next call, and applies them to scratch. first is
+// the index of the run's first effect in the whole execution, for
+// diagnostics.
+func (v *validation) runEffects(first int, run []Effect) error {
+	// Freeze the state at this sequence point. view adds the run's new
+	// objects, so that selectors may name them, and scratch goes on from
+	// the frozen state; neither changes the frozen world, which is what
+	// Fork requires.
+	frozen := v.scratch
+	v.view = frozen.Fork()
+	v.scratch = frozen.Fork()
+	v.cache = map[string]resolution{}
+	v.precreate(run)
+	for i, e := range run {
+		if e.Op == OpCall && i != len(run)-1 {
+			return reject(RejectedParse, "effects[%d]: internal error: a run of effects may hold a call only at its end", first+i)
+		}
+		if err := v.effect(first+i, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resume makes w, the world a callee left, the state at the new sequence
+// point: the next run starts from it, and messages are resolved against it
+// until then.
+func (v *validation) resume(w *world.World) {
+	v.scratch = w
+	v.view = w
+	v.cache = map[string]resolution{}
+}
+
+// messages checks a list of messages against the view, numbering them from
+// first for diagnostics.
+func (v *validation) messages(first int, msgs []Message) error {
+	for i, m := range msgs {
+		if err := v.message(first+i, m); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // resolver returns a resolver over world w with the principal's read rights.
@@ -523,6 +604,19 @@ func (v *validation) move(what string, res *ResolvedEffect) error {
 	if err := v.scratch.CheckMove(v.principal, x); err != nil {
 		return v.denied(what, err, fmt.Sprintf("You may not move %s.", v.the(x)))
 	}
+	// The destination may refuse the move (§4.3, "Refusing a move"). A
+	// wizard-owned method skips the check, unless it acts as the typing
+	// player, and so does a move into #-1.
+	if v.in.Accept != nil && d != world.Nothing && (v.in.ActingAsPlayer || !v.scratch.IsWizard(v.principal)) {
+		ref, err := v.in.Accept(v.scratch, x, d, v.in.Bindings.Caller, v.in.Bindings.This)
+		if err != nil {
+			return reject(RejectedPerms, "%s: the accept method of %v failed: %v", what, d, err)
+		}
+		if ref != nil {
+			return &failure{verdict: Refused, refusal: ref.Reason, messages: ref.Messages,
+				detail: fmt.Sprintf("%s: %v refused the move: %s", what, d, ref.Reason)}
+		}
+	}
 	if err := v.scratch.Move(x, d); err != nil {
 		return reject(RejectedInvariant, "%s: %v", what, err)
 	}
@@ -609,8 +703,13 @@ func (v *validation) create(what string, r *resolver, res *ResolvedEffect) error
 	return nil
 }
 
-// call checks a call against the contract. Its permission checks, and the
-// callee's execution, come with M5 (see the file comment).
+// call checks a call: against the contract (step 2), and against the
+// rules on who may call what (step 3, §4.4 "Who may call a method" and
+// "Acting as the typing player"). Every failure of step 3 here is a
+// rejection, even for a method acting as the typing player, because a call
+// that can never be allowed is a broken method, not the world saying no
+// (§7.4, step 3). The callee's own execution is the caller's business: a
+// Session resumes from the state it left.
 func (v *validation) call(what string, res *ResolvedEffect) error {
 	x := res.Target
 	what = fmt.Sprintf("%s %v:%s", what, x, res.Method)
@@ -618,11 +717,36 @@ func (v *validation) call(what string, res *ResolvedEffect) error {
 	for _, cr := range v.c.Calls {
 		if strings.EqualFold(cr.Method, res.Method) && v.matches(cr.Object, x, false) {
 			covered = true
-			break
+			// One CallRule marked may_refuse is enough (§8.6).
+			res.MayRefuse = res.MayRefuse || cr.MayRefuse
 		}
 	}
 	if !covered {
 		return reject(RejectedContract, "%s: the contract allows no call to %v:%s", what, x, res.Method)
+	}
+
+	// Step 3. The callee must exist, defined on x or inherited (§9.3,
+	// "Removing a method").
+	m, _, err := v.scratch.LookupMethod(x, res.Method)
+	if err != nil {
+		return reject(RejectedPerms, "%s: %s has no method named %q, defined or inherited", what, v.describe(x), res.Method)
+	}
+	// No call reaches a hook or accept.
+	if strings.HasPrefix(m.Signature, SystemSignaturePrefix) {
+		return reject(RejectedPerms, "%s: %v:%s has the signature %q, and no call may reach a method with a system: signature", what, x, m.Name, m.Signature)
+	}
+	cc, err := ParseContract(m.Contract)
+	if err != nil {
+		return reject(RejectedPerms, "%s: the contract of %v:%s is malformed: %v", what, x, m.Name, err)
+	}
+	if cc.RunsAs == RunsAsPlayer {
+		// Only an execution that acts as the typing player may call a
+		// method that does, whatever its x bit and whoever the caller is.
+		if !v.in.ActingAsPlayer {
+			return reject(RejectedPerms, "%s: %v:%s acts as the typing player, so only a method acting as that player may call it", what, x, m.Name)
+		}
+	} else if err := v.scratch.CheckExecMethod(v.principal, x, res.Method); err != nil {
+		return reject(RejectedPerms, "%s: the x bit of %v:%s is clear, and %v neither owns it nor is a wizard", what, x, m.Name, v.principal)
 	}
 	if len(res.Effect.Args) > 0 {
 		res.Args = make(map[string]json.RawMessage, len(res.Effect.Args))
@@ -688,15 +812,16 @@ func (v *validation) message(i int, m Message) error {
 // checkReturn checks the document's value against Returns (§7.3, "Return
 // values"): present on every ok result when Returns is declared, absent
 // otherwise, and of the declared type and range.
-func (v *validation) checkReturn() error {
-	doc := v.in.Doc
+func (v *validation) checkReturn(result string, value json.RawMessage) error {
 	switch {
-	case v.c.Returns == nil && doc.Value != nil:
+	case result == ResultRefuse && value != nil:
+		return reject(RejectedParse, "value: a refusal carries no value (§7.3, \"Return values\")")
+	case v.c.Returns == nil && value != nil:
 		return reject(RejectedContract, "value: the contract declares no return value")
-	case v.c.Returns != nil && doc.Result == ResultOK && doc.Value == nil:
+	case v.c.Returns != nil && result == ResultOK && value == nil:
 		return reject(RejectedContract, "value: the contract declares a return value, so an ok result must carry one")
-	case v.c.Returns != nil && doc.Value != nil:
-		val := v.substitute(doc.Value)
+	case v.c.Returns != nil && value != nil:
+		val := v.substitute(value)
 		if err := v.c.Returns.checkValue(val); err != nil {
 			return reject(RejectedContract, "value: %v", err)
 		}

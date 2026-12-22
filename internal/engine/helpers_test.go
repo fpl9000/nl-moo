@@ -99,6 +99,7 @@ func (f *fixture) start(t testing.TB, st store.Store) {
 	f.st = st
 	w := f.buildWorld(t)
 	tx := w.Delta(nil)
+	tx.SavedBy = 2 // the bootstrap's methods are saved by #2, as nl-moo init has it
 	tx.Time = time.Date(2026, 12, 22, 11, 0, 0, 0, time.UTC)
 	must(t, st.Commit(context.Background(), &tx))
 	loaded, err := st.LoadWorld(context.Background())
@@ -192,10 +193,10 @@ func worldString(t testing.TB, w *world.World) string {
 	}
 	for _, id := range w.ObjectIDs() {
 		o, _ := w.Object(id)
-		// Contents are compared as a set: a reloaded world lists them in
-		// object-number order, while Move still appends, until the M1
-		// rework item R3 makes Move keep that order too (M5).
-		contents := slices.Sorted(slices.Values(o.Contents))
+		// Contents are compared in order: since M5 (the M1 rework item
+		// R3) Move keeps them in object-number order, as a reloaded world
+		// lists them.
+		contents := o.Contents
 		fmt.Fprintf(&b, "%v parent %v owner %v name %q aliases %q loc %v contents %v flags %v\n",
 			id, o.Parent, o.Owner, o.Name, o.Aliases, o.Location, contents, o.Flags)
 		for _, k := range slices.Sorted(mapKeys(o.Props)) {

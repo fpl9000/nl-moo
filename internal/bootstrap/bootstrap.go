@@ -18,19 +18,30 @@
 //     to each other in a way that creating them one by one cannot: #2 owns
 //     every object, #1 included, yet #2 is a descendant of #7, which is a
 //     descendant of #1. Load checks every invariant over the result.
+//
 //   - The properties are then added with DefineProp, which refuses a name
 //     already defined on an ancestor or a descendant, so the bootstrap
 //     loader adds its properties under the same check as a set_prop that
 //     adds one (§4.2, "Keeping one definition per name").
+//
 //   - Own values, such as #7's proper (true where #1's is false), are
 //     written with SetProp.
+//
 //   - Last, #2 is set up as a player with world.InitPlayer, the code that
 //     M6's @make-player is to share (§9.2, "One creation path"): it is put
 //     in $player_start, which becomes its home, and given its account.
 //
-// At M3 the bootstrap has no methods. M5 adds the mechanical commands of
-// the prototypes, M12 the generic NPC's, and M14 the agents', and #8 to #13
-// are named, frozen placeholders until then, so that #14 gets its number.
+//   - Then the methods, since M5: the mechanical commands of the prototypes
+//     (look, examine, inventory, take, drop, give, put, go, and the
+//     container's open, close, lock and unlock) and accept on #1, #3, #6
+//     and #7 (§4.3, §4.5, §12.1). Each passes the same save-time checks as
+//     @program (mech.CheckMethod), with its Reads computed from its rule,
+//     and must save without a warning, because a shipped method should not
+//     need one. Every one is owned by #2, has its r bit set and its x bit
+//     clear (§12.1, "The shipped commands are not executable").
+//
+// M12 adds the generic NPC's methods and M14 the agents', and #8 to #13 are
+// named, frozen placeholders until then, so that #14 gets its number.
 package bootstrap
 
 import (
@@ -40,6 +51,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
 
@@ -73,6 +85,9 @@ type file struct {
 	Objects []objectDesc `json:"objects"`
 	// Properties are the definitions, added in the order given.
 	Properties []propDesc `json:"properties"`
+	// Methods are the shipped methods, added in the order given after the
+	// properties.
+	Methods []methodDesc `json:"methods"`
 	// Values are own values written over inherited properties.
 	Values []valueDesc `json:"values"`
 	// FirstPlayer is the player whose account nl-moo init creates: #2.
@@ -91,6 +106,18 @@ type propDesc struct {
 	Name  string          `json:"name"`
 	Value json.RawMessage `json:"value"`
 	Perms string          `json:"perms"`
+}
+
+// methodDesc is a shipped method. Rule and Contract are the JSON stored in
+// the methods table (§5), written as JSON here rather than as strings.
+type methodDesc struct {
+	On        string          `json:"on"`
+	Name      string          `json:"name"`
+	Aliases   []string        `json:"aliases"`
+	Signature string          `json:"signature"`
+	Perms     string          `json:"perms"` // "r", "x", "rx" or ""
+	Rule      json.RawMessage `json:"rule"`
+	Contract  json.RawMessage `json:"contract"`
 }
 
 type valueDesc struct {
@@ -203,6 +230,13 @@ func (f *file) build(pwHash string, quota int) (*world.World, error) {
 		}
 	}
 
+	// The methods, through the same save-time checks as @program.
+	for _, d := range f.Methods {
+		if err := addMethod(w, owner, d); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+
 	// The first player: in $player_start, which is also its home, with an
 	// account holding its password hash (§12.1).
 	first, err := world.ParseObjID(f.FirstPlayer)
@@ -267,4 +301,37 @@ func SystemName(w *world.World, name string) (world.ObjID, error) {
 		return world.Nothing, fmt.Errorf("$%s: %w", name, err)
 	}
 	return id, nil
+}
+
+// addMethod checks a shipped method with mech.CheckMethod and saves it, with
+// the Reads the check computed. A warning is an error here.
+func addMethod(w *world.World, owner world.PlayerID, d methodDesc) error {
+	on, err := world.ParseObjID(d.On)
+	if err != nil {
+		return fmt.Errorf("method %q: %w", d.Name, err)
+	}
+	var perms world.MethodPerms
+	for _, c := range d.Perms {
+		switch c {
+		case 'r':
+			perms |= world.MethodRead
+		case 'x':
+			perms |= world.MethodExec
+		default:
+			return fmt.Errorf("%v:%s: unknown method permission %q", on, d.Name, c)
+		}
+	}
+	m := world.Method{
+		Name: d.Name, Aliases: d.Aliases, Signature: d.Signature, Owner: owner, Perms: perms,
+		Rule: world.JSONValue(d.Rule), Contract: world.JSONValue(d.Contract),
+	}
+	rep, err := mech.CheckMethod(w, on, m)
+	if err != nil {
+		return err
+	}
+	if len(rep.Warnings) > 0 {
+		return fmt.Errorf("%v:%s saves with a warning: %s", on, d.Name, strings.Join(rep.Warnings, "; "))
+	}
+	m.Reads = rep.Reads
+	return w.SetMethod(on, m)
 }

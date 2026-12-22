@@ -9,6 +9,7 @@ package bootstrap
 
 import (
 	"errors"
+	"sort"
 	"strings"
 	"testing"
 
@@ -27,6 +28,17 @@ func build(t *testing.T) *world.World {
 
 // TestHierarchy checks the objects of §12.1 against the design's tree: each
 // object's parent, owner, name, flags and location.
+// shippedMethods are the methods each bootstrap object defines since M5,
+// by key, in order (§12.1; plan M5).
+var shippedMethods = map[world.ObjID]string{
+	1: "accept examine look",
+	3: "accept look",
+	4: "go",
+	5: "drop give take",
+	6: "accept close lock open put unlock",
+	7: "accept inventory",
+}
+
 func TestHierarchy(t *testing.T) {
 	w := build(t)
 	const (
@@ -68,8 +80,13 @@ func TestHierarchy(t *testing.T) {
 			t.Errorf("%v = parent %v name %q flags %v location %v owner %v; want parent %v name %q flags %v location %v owner #2",
 				c.id, o.Parent, o.Name, o.Flags, o.Location, o.Owner, c.parent, c.name, c.flags, c.location)
 		}
-		if len(o.Methods) != 0 {
-			t.Errorf("%v has methods; M3's bootstrap has none", c.id)
+		var names []string
+		for k := range o.Methods {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		if got, want := strings.Join(names, " "), shippedMethods[c.id]; got != want {
+			t.Errorf("%v has the methods [%s], want [%s]", c.id, got, want)
 		}
 	}
 	if w.NextID() != LastObject+1 {
@@ -229,7 +246,7 @@ func TestBadDescriptions(t *testing.T) {
 		"unknown flag":     strings.Replace(good, `"flags": ["room"]}`, `"flags": ["haunted"]}`, 1),
 		"bad perms":        strings.Replace(good, `"value": "#1",  "perms": "r"`, `"value": "#1",  "perms": "rx"`, 1),
 		// A second definition of a name lower on a chain (§4.2).
-		"redefinition": strings.Replace(good, `{"on": "#7", "name": "home"`, `{"on": "#7", "name": "plural"`, 1),
+		"redefinition":  strings.Replace(good, `{"on": "#7", "name": "home"`, `{"on": "#7", "name": "plural"`, 1),
 		"trailing data": good + "{}",
 	}
 	for name, text := range cases {

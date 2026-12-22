@@ -295,7 +295,7 @@ func (w *World) CheckInvariants() error {
 			} else if err := checkRuleFrom(&m); err != nil {
 				bad("%v: %w", id, err)
 			}
-			if !m.Care.Valid() || m.Budget < 0 || m.Perms&^MethodExec != 0 {
+			if !m.Care.Valid() || m.Budget < 0 || m.Perms&^(MethodExec|MethodRead) != 0 {
 				bad("%w: %v:%s has a bad care level, budget or permission bits", ErrBadMethod, id, m.Name)
 			}
 			if _, err := w.livePlayer(m.Owner); err != nil {

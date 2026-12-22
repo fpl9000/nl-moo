@@ -210,9 +210,12 @@ func (w *World) CheckChownProp(p PlayerID, obj ObjID, name string) error {
 // ---------------------------------------------------------------------------
 // Methods
 
-// CheckExecMethod decides whether p may call obj:name, which may be
-// inherited: the method's owner and wizards always may; anyone else needs the
-// x bit.
+// CheckExecMethod decides whether a call from code may reach obj:name, which
+// may be inherited (§4.4, "Who may call a method"; M1 rework item R7). p is
+// the calling method's owner, the authority in effect where the call is made
+// (or the typing player, for a method that acts as that player): the callee's
+// owner and wizards always may call it; anyone else needs its x bit. A typed
+// command does not ask, because typed commands ignore x.
 //
 // Calling a method is only the start: the method then runs as its owner, so
 // what it may do is decided by checks with MethodAuthority's result as the
