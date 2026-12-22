@@ -196,8 +196,9 @@ const (
 	// Mechanical methods carry a MechanicalRule and no prose body; the
 	// engine evaluates them directly with no inference.
 	Mechanical MethodKind = iota + 1
-	// NaturalLanguage methods carry a prose body and no rule; the
-	// orchestrator sends them to the interpreter.
+	// NaturalLanguage methods carry a prose body, and optionally a rule
+	// that is their fallback (see Method.HasFallback); the orchestrator
+	// sends the body to the interpreter.
 	NaturalLanguage
 )
 
@@ -211,57 +212,86 @@ func (k MethodKind) String() string {
 	return fmt.Sprintf("MethodKind(%d)", int(k))
 }
 
-// Method is the unit of behavior, LambdaMOO's "verb" (§4.3). At M1 it is data
+// Method is the unit of behavior, LambdaMOO's "verb" (§4.3). It is data
 // only: nothing in this package runs a method.
 //
-// Several fields hold formats that later milestones define, so M1 stores
-// them without interpreting them, rather than inventing formats early:
+// Several fields hold formats that other milestones define, so this package
+// stores them without interpreting them, rather than inventing formats early:
 //
-//   - Rule is the MechanicalRule of a mechanical method. Its format is design
-//     §17 item 9, to be settled before M5, so it is raw JSON here (the §5
-//     schema also stores it as JSON text). M1 only checks it is valid JSON.
-//   - Contract is the EffectContract, defined with the validator at M2 in
-//     internal/contract. Keeping it as raw JSON here also avoids an import
-//     cycle, since internal/contract will import this package.
-//   - Signature is the command-binding spec, whose grammar is plan item B2
-//     (M5-M6). It is an uninterpreted string here.
-//   - Reads lists StateSelectors, whose grammar is plan item B3 (M2). Each
-//     selector is an uninterpreted string here.
+//   - Rule is a MechanicalRule: the whole program of a mechanical method, or
+//     the fallback of a natural-language one. Its Go types are M5's, so it is
+//     raw JSON here (the §5 schema also stores it as JSON text), checked
+//     only for being valid JSON.
+//   - Contract is the EffectContract, parsed by internal/contract (M2).
+//     Keeping it as raw JSON here avoids an import cycle, since
+//     internal/contract imports this package. An empty contract is stored as
+//     "{}", a contract that allows nothing.
+//   - Signature is the command-binding spec of §4.3, "Names and signatures",
+//     which the parser (M6) interprets. It is an uninterpreted string here.
+//   - Reads lists StateSelectors (§7.8), as strings that internal/contract
+//     parses.
+//
+// Names and aliases (§4.3, "Names and signatures"; M1 rework item R2). Code
+// calls a method by its Name, and only typed commands use its Aliases. A
+// name or alias may be several words ("pick up"), and a one-word one may
+// carry LambdaMOO's abbreviation mark ("l*ook" answers to "l", "lo", "loo"
+// and "look"). All are matched without regard to case, so an object keeps
+// its methods in Object.Methods under MethodKey(Name), and SetMethod refuses
+// a method one of whose names could match the same typed word as a name or
+// alias of another method defined on that object.
 type Method struct {
-	Name      string      // "rub", "open", "on_enter", ...
-	Signature string      // how commands bind; grammar settled at M5-M6
+	Name      string      // "rub", "take", "l*ook", "on_enter", ...
+	Aliases   []string    // other names typed commands may use: "get", "pick up"
+	Signature string      // how typed commands bind (§4.3); parsed at M6
 	Owner     PlayerID    // the method runs with this player's authority
 	Perms     MethodPerms // x
-	Rule      JSONValue   // MechanicalRule as raw JSON; nil for NL methods
+	Rule      JSONValue   // MechanicalRule as raw JSON; nil if none
+	RuleFrom  int         // version whose body Rule was compiled from; 0 if hand-written
 	Body      string      // the prose program; "" for mechanical methods
-	Contract  JSONValue   // EffectContract as raw JSON; parsed at M2
+	Contract  JSONValue   // EffectContract as raw JSON
 	Care      CareLevel   // routine | normal | high
-	Reads     []string    // StateSelectors as raw strings; parsed at M2
+	Reads     []string    // StateSelectors as raw strings
 	Budget    int         // max inferences for the whole call tree
+	Version   int         // 1 for a new method; SetMethod bumps it on each edit (§5)
 }
 
 // hasRule reports whether m carries a mechanical rule. An empty value or a
-// JSON null both mean "no rule", since §5 stores NULL for NL methods.
+// JSON null both mean "no rule", since §5 stores NULL when there is none.
 func (m *Method) hasRule() bool {
 	r := bytes.TrimSpace(m.Rule)
 	return len(r) > 0 && !bytes.Equal(r, []byte("null"))
 }
 
-// Kind classifies m, enforcing §4.3's rule that a method is exactly one of
-// the two kinds: mechanical (a rule and no body) or natural-language (a body
-// and no rule). A method with both, or with neither, is malformed.
+// Kind classifies m (§4.3; M1 rework item R1). A method with a prose body is
+// natural-language, whether or not it also has a rule, because a body and a
+// rule together are a natural-language method with a fallback rule (see
+// HasFallback). A method with a rule and no body is mechanical. A method with
+// neither is malformed.
 func (m *Method) Kind() (MethodKind, error) {
-	rule, body := m.hasRule(), m.Body != ""
 	switch {
-	case rule && !body:
-		return Mechanical, nil
-	case body && !rule:
+	case m.Body != "":
 		return NaturalLanguage, nil
-	case rule && body:
-		return 0, fmt.Errorf("%w: method %q has both a mechanical rule and a prose body", ErrBadMethod, m.Name)
+	case m.hasRule():
+		return Mechanical, nil
 	default:
 		return 0, fmt.Errorf("%w: method %q has neither a mechanical rule nor a prose body", ErrBadMethod, m.Name)
 	}
+}
+
+// HasFallback reports whether m is a natural-language method that carries a
+// fallback rule: the plainer version of its behavior that the engine runs
+// instead of the body only when an inference cannot happen at all (§4.3,
+// "Fallback rules").
+func (m *Method) HasFallback() bool { return m.Body != "" && m.hasRule() }
+
+// MethodKey returns the key under which a method named name is kept in
+// Object.Methods and looked up: the name in lower case, with any
+// abbreviation mark removed, so "L*ook", "l*ook" and "look" all give
+// "look". Code calls a method by its full name, so a call naming "look"
+// reaches a method named "l*ook"; the abbreviations it answers to are the
+// parser's business (M6).
+func MethodKey(name string) string {
+	return strings.ToLower(strings.ReplaceAll(name, "*", ""))
 }
 
 // Object is the unit of everything in the world (§4.1). This struct is the

@@ -45,8 +45,8 @@ type Bindings struct {
 }
 
 // QuotaSource supplies each player's object quota, the players.quota
-// column of §5, which is the only record of it (§4.1). M3 implements it
-// over the store; until then FixedQuota stands in.
+// column of §5, which is the only record of it (§4.1). A *world.World is
+// one, since it holds the players table in memory (M3).
 type QuotaSource interface {
 	// Quota returns p's quota: the most objects p may own at once (§12.5).
 	Quota(p world.PlayerID) (int, error)
@@ -56,8 +56,8 @@ type QuotaSource interface {
 // §12.5 and §14.4.
 const DefaultQuota = 20
 
-// FixedQuota is a QuotaSource that gives every player the same quota. It is
-// the stub the plan calls for until M3 supplies players.quota.
+// FixedQuota is a QuotaSource that gives every player the same quota, for
+// tests that build worlds without accounts.
 type FixedQuota int
 
 // Quota returns q for every player.

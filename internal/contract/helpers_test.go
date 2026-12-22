@@ -123,7 +123,13 @@ func newWorld(t testing.TB) *world.World {
 		obj(dented, brass, fran, "dented lamp", world.Nothing, 0, nil),
 		obj(chest, cont, michelle, "chest", garden, 0, nil),
 	}
-	w, err := world.Load(objs, []world.ObjID{gone}, 3001)
+	// Each player has a players row (§5) with the default quota, which the
+	// validator's create check reads when a test supplies no QuotaSource.
+	accounts := map[world.PlayerID]world.Account{}
+	for _, id := range []world.ObjID{wiz, fran, michelle, bob} {
+		accounts[id] = world.Account{PwHash: "not a real hash", Quota: DefaultQuota}
+	}
+	w, err := world.LoadWithAccounts(objs, []world.ObjID{gone}, 3001, accounts)
 	if err != nil {
 		t.Fatalf("fixture: %v", err)
 	}

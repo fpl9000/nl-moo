@@ -32,9 +32,10 @@ import (
 // happens to a recycled object's contents and children, for example) are
 // decided; perms.go already has their permission rules.
 type World struct {
-	objects  map[ObjID]*Object // live objects only
-	recycled map[ObjID]bool    // IDs of recycled objects, kept so they stay unusable
-	nextID   ObjID             // the ID Create will hand out next
+	objects  map[ObjID]*Object    // live objects only
+	recycled map[ObjID]bool       // IDs of recycled objects, kept so they stay unusable
+	nextID   ObjID                // the ID Create will hand out next
+	accounts map[PlayerID]Account // the players table of §5 (accounts.go)
 
 	// gen identifies the objects this World may change in place: those
 	// whose own gen field equals it. See Fork.
@@ -55,6 +56,7 @@ func New() *World {
 	return &World{
 		objects:  make(map[ObjID]*Object),
 		recycled: make(map[ObjID]bool),
+		accounts: make(map[PlayerID]Account),
 		gen:      nextGen(),
 	}
 }
@@ -77,9 +79,26 @@ func (w *World) Fork() *World {
 	return &World{
 		objects:  maps.Clone(w.objects),
 		recycled: maps.Clone(w.recycled),
+		accounts: maps.Clone(w.accounts), // a few rows of plain values
 		nextID:   w.nextID,
 		gen:      nextGen(),
 	}
+}
+
+// atomically runs change on a fork of w and, if it succeeds, makes the
+// fork's state w's own, so that a mutator made of several steps either
+// makes all of them or leaves w as it was. The fork's objects keep the
+// fork's generation, so w adopts that generation too; objects w owned
+// before and the fork never touched are then shared, and w copies them the
+// next time it changes them, which is correct and costs only that copy. As
+// with any change to w, no other fork of w may be in use meanwhile.
+func (w *World) atomically(change func(f *World) error) error {
+	f := w.Fork()
+	if err := change(f); err != nil {
+		return err
+	}
+	*w = *f
+	return nil
 }
 
 // own returns a copy of o that this World may change, storing it in place of
@@ -119,7 +138,20 @@ func (w *World) own(o *Object) *Object {
 // recycled objects. nextID is the next ID to allocate; it must exceed every
 // ID in objs and recycled, so IDs are never reused.
 func Load(objs []*Object, recycled []ObjID, nextID ObjID) (*World, error) {
+	return LoadWithAccounts(objs, recycled, nextID, nil)
+}
+
+// LoadWithAccounts is Load for a world whose players have accounts, as one
+// read from the store has: accounts holds the players table (§5), keyed by
+// player. Each account must belong to a live player object, or to a
+// recycled one, since what happens to the players row of a recycled player
+// is not yet designed (§9.2, "Left for later"), and must be well formed.
+// LoadWithAccounts takes ownership of the map.
+func LoadWithAccounts(objs []*Object, recycled []ObjID, nextID ObjID, accounts map[PlayerID]Account) (*World, error) {
 	w := New()
+	if accounts != nil {
+		w.accounts = accounts
+	}
 	w.nextID = nextID
 	for _, id := range recycled {
 		if id < 0 || id >= nextID {
@@ -248,7 +280,8 @@ func (w *World) livePlayer(id ObjID) (*Object, error) {
 // writes the child's own value (see SetProp).
 //
 // Create checks no permissions (see CheckCreateChild in perms.go) and no
-// quotas (M7).
+// quotas: the validator checks a create against its owner's quota (§7.3,
+// check 3), and the engine recounts it at commit (M4).
 func (w *World) Create(parent ObjID, owner PlayerID, name string, flags ObjFlags) (ObjID, error) {
 	if flags&^allFlags != 0 {
 		return Nothing, fmt.Errorf("%w: unknown flag bits in %v", ErrBadFlags, flags)
@@ -561,20 +594,38 @@ func (w *World) SetProp(obj ObjID, name string, value JSONValue) error {
 	return nil
 }
 
-// SetMethod adds m to obj, or replaces obj's own method of the same name.
-// Adding a method that an ancestor also has overrides it for obj and its
-// descendants (§4.3). The method must be exactly one kind (Method.Kind), its
-// owner a live player, and its Rule and Contract valid JSON when present. An
-// empty Care becomes CareNormal and a zero Budget becomes DefaultBudget, the
-// §5 defaults. SetMethod checks no permissions (see CheckProgramMethod) and
-// does not check the Frozen flag, which is a permission matter.
+// SetMethod adds m to obj, or replaces obj's own method of the same name
+// (compared by MethodKey, so without regard to case). Adding a method that
+// an ancestor also has overrides it for obj and its descendants (§4.3).
+//
+// It checks that the method is well formed: a body or a rule or both
+// (Method.Kind), well-formed names and aliases, none of which may clash with
+// a name or alias of another method defined on obj (§4.3, "Names and
+// signatures"), an owner that is a live player, and a Rule and Contract that
+// are valid JSON when present. An empty Contract becomes "{}", an empty Care
+// becomes CareNormal and a zero Budget becomes DefaultBudget, the §5
+// defaults.
+//
+// Version (§5) numbers the method's edits. The stored method gets the next
+// one: 1 for a method new on obj, or one more than the version it replaces.
+// A caller may ask for a higher number by passing it in Version, which is
+// how M7's @program will continue a removed method's numbering (§5, "a
+// method saved later with the same name on the same object starts at one
+// more than the highest version still in method_versions"); a Version no
+// higher than the next one is ignored, so a caller may edit a copy of a
+// method it looked up and pass it back. RuleFrom must be 0 (a hand-written
+// rule) or name a version no later than this one, and only a method with a
+// rule may have one.
+//
+// SetMethod checks no permissions (see CheckProgramMethod) and does not
+// check the Frozen flag, which is a permission matter.
 func (w *World) SetMethod(obj ObjID, m Method) error {
 	o, err := w.live(obj)
 	if err != nil {
 		return err
 	}
-	if m.Name == "" {
-		return fmt.Errorf("%w: a method needs a name", ErrBadName)
+	if err := checkMethodNames(&m); err != nil {
+		return err
 	}
 	if _, err := m.Kind(); err != nil {
 		return err
@@ -582,7 +633,9 @@ func (w *World) SetMethod(obj ObjID, m Method) error {
 	if m.hasRule() && !json.Valid(m.Rule) {
 		return fmt.Errorf("%w: rule of %q is not valid JSON", ErrBadMethod, m.Name)
 	}
-	if len(m.Contract) > 0 && !json.Valid(m.Contract) {
+	if len(bytes.TrimSpace(m.Contract)) == 0 {
+		m.Contract = JSONValue("{}")
+	} else if !json.Valid(m.Contract) {
 		return fmt.Errorf("%w: contract of %q is not valid JSON", ErrBadMethod, m.Name)
 	}
 	if m.Perms&^MethodExec != 0 {
@@ -602,14 +655,54 @@ func (w *World) SetMethod(obj ObjID, m Method) error {
 	if _, err := w.livePlayer(m.Owner); err != nil {
 		return err
 	}
+	if err := checkNoClash(o, &m); err != nil {
+		return err
+	}
+
+	// Number the version (§5): one more than the method replaced, if any.
+	prev := 0
+	if old, ok := o.Methods[MethodKey(m.Name)]; ok {
+		prev = old.Version
+	}
+	m.Version = max(m.Version, prev+1)
+	if err := checkRuleFrom(&m); err != nil {
+		return err
+	}
+
 	// Copy the slices so the caller cannot change the stored method later
 	// by modifying the slices it passed in.
 	m.Rule = bytes.Clone(m.Rule)
+	if !m.hasRule() {
+		m.Rule = nil // one spelling of "no rule": §5 stores NULL
+	}
 	m.Contract = bytes.Clone(m.Contract)
-	m.Reads = slices.Clone(m.Reads)
+	m.Aliases = cloneOrNil(m.Aliases)
+	m.Reads = cloneOrNil(m.Reads)
 	o = w.own(o)
-	o.Methods[m.Name] = m
+	o.Methods[MethodKey(m.Name)] = m
 	return nil
+}
+
+// checkRuleFrom checks a method's RuleFrom against its Version and rule.
+func checkRuleFrom(m *Method) error {
+	switch {
+	case m.RuleFrom < 0:
+		return fmt.Errorf("%w: %q has a negative rule_from", ErrBadMethod, m.Name)
+	case m.RuleFrom > 0 && !m.hasRule():
+		return fmt.Errorf("%w: %q has a rule_from but no rule", ErrBadMethod, m.Name)
+	case m.RuleFrom > m.Version:
+		return fmt.Errorf("%w: the rule of %q is compiled from version %d, later than its own version %d", ErrBadMethod, m.Name, m.RuleFrom, m.Version)
+	}
+	return nil
+}
+
+// cloneOrNil copies a slice, giving nil for an empty one, so that "no
+// aliases" has one representation in memory however it was written.
+func cloneOrNil[T any](s []T) []T {
+	if len(s) == 0 {
+		return nil
+	}
+	return slices.Clone(s)
 }
 
 // Kinds of JSON value, as ValueKind names them. A property's type (§4.2) is

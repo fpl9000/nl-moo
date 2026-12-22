@@ -324,7 +324,7 @@ func TestSetMethodRules(t *testing.T) {
 	}{
 		{"nl method", Method{Name: "rub", Owner: f.owner, Body: "Glow."}, nil},
 		{"mechanical method", Method{Name: "take", Owner: f.owner, Rule: rule}, nil},
-		{"both kinds", Method{Name: "x", Owner: f.owner, Rule: rule, Body: "Glow."}, ErrBadMethod},
+		{"both kinds is NL with a fallback (R1)", Method{Name: "glow", Owner: f.owner, Rule: rule, Body: "Glow."}, nil},
 		{"neither kind", Method{Name: "x", Owner: f.owner}, ErrBadMethod},
 		{"null rule and no body", Method{Name: "x", Owner: f.owner, Rule: JSONValue(` null `)}, ErrBadMethod},
 		{"null rule with body is NL", Method{Name: "x", Owner: f.owner, Rule: JSONValue(`null`), Body: "Glow."}, nil},

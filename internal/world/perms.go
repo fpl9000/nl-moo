@@ -255,7 +255,7 @@ func (w *World) CheckProgramMethod(p PlayerID, obj ObjID, name string) error {
 	if o.Flags.Has(FlagFrozen) {
 		return deny(p, fmt.Sprintf("program %v:%s, because %v is frozen", obj, name, obj))
 	}
-	if m, ok := o.Methods[name]; ok {
+	if m, ok := o.Methods[MethodKey(name)]; ok {
 		if p == m.Owner {
 			return nil
 		}

@@ -6,7 +6,7 @@ NL-MOO is a LambdaMOO-inspired virtual world. Players connect over telnet, walk 
 
 ## Status
 
-This repository is at milestone **M2**: the in-memory object model in `internal/world` (objects, properties, methods as data, inheritance lookup, the permission rules, the engine invariants and property schemas), and in `internal/contract` the effect contracts, the selector language, the effects document and the validator that checks every document against its method's contract and the world's permission rules before anything changes. There is a buildable `nl-moo` binary that so far only prints its version, and continuous integration on Linux and Windows. There is no server yet. The milestones that build it are listed in the plan below.
+This repository is at milestone **M3**: the in-memory object model in `internal/world` (objects, properties, methods as data, inheritance lookup, the permission rules, the engine invariants and property schemas); in `internal/contract` the effect contracts, the selector language, the effects document and the validator that checks every document against its method's contract and the world's permission rules before anything changes; and now persistence: `internal/store` writes the world through to a SQLite database (pure Go, no C compiler needed) and loads it back at boot, and `internal/bootstrap` holds the starting world, objects `#0` to `#14`. The `nl-moo` binary can create a world and list one, and continuous integration runs on Linux and Windows. There is no server yet. The milestones that build it are listed in the plan below.
 
 ## Documents
 
@@ -25,6 +25,15 @@ go test ./...
 ```
 
 On Windows the binary is `nl-moo.exe`, run as `.\nl-moo.exe -version` in PowerShell or `cmd`.
+
+## Creating a world
+
+```
+./nl-moo init world.db
+./nl-moo dump world.db
+```
+
+`nl-moo init` creates a new world database holding the starting objects `#0` to `#14` and sets the password of the first wizard, `Wizard` (`#2`). Run from a terminal, it asks for the password twice without showing it; run any other way, such as from a script, it makes up a random password and prints it once. Only a hash of the password is stored. `nl-moo dump` prints a readable listing of a world's objects, properties, methods and players without changing anything, which is handy for checking a world without opening it in `sqlite3`.
 
 On Linux, `go test -race ./...` also runs the tests under Go's data-race detector, which is what CI does. On Windows the race detector needs a C toolchain, so CI runs the tests there without it.
 

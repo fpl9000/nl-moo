@@ -37,9 +37,15 @@ var (
 	// ErrWrongType: a value that is neither null nor of its property's type
 	// (§4.2, "A property's type").
 	ErrWrongType = errors.New("value is not of the property's type")
-	// ErrBadMethod: a malformed method, such as one with both a rule and a
-	// body.
+	// ErrBadMethod: a malformed method, such as one with neither a rule nor
+	// a body.
 	ErrBadMethod = errors.New("invalid method")
+	// ErrNameTaken: a method whose name or alias could match the same typed
+	// word as a name or alias of another method on the same object (§4.3,
+	// "Names and signatures").
+	ErrNameTaken = errors.New("method name or alias already used on this object")
+	// ErrNoAccount: a player with no row in the players table (§5).
+	ErrNoAccount = errors.New("player has no account")
 	// ErrBadOwner: an owner that is not a live player object.
 	ErrBadOwner = errors.New("owner must be a live player")
 	// ErrBadFlags: an unknown flag bit or a forbidden flag change.
