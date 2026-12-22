@@ -133,6 +133,14 @@ func newWorld(t testing.TB) *world.World {
 	if err != nil {
 		t.Fatalf("fixture: %v", err)
 	}
+	// The lamp has a method chime for the tests of calls, which since M5
+	// check that the callee exists (§7.4, step 3). It is Fran's, so her
+	// methods may call it whatever its x bit.
+	err = w.SetMethod(lamp, world.Method{Name: "chime", Signature: "this none this", Owner: fran,
+		Rule: world.JSONValue(`{"v": 1, "cases": []}`)})
+	if err != nil {
+		t.Fatalf("fixture: %v", err)
+	}
 	return w
 }
 

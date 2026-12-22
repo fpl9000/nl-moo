@@ -313,7 +313,24 @@ const (
 // base is the world the document was applied to, and out its outcome.
 // Events carry no time; the commit gives them its own.
 func effectEvents(base *world.World, out *contract.Outcome, this, actor world.ObjID) ([]world.Event, error) {
-	after := out.After
+	return segmentEvents(base, out.After, []segment{{this: this, effects: out.Effects, messages: out.Messages}}, actor)
+}
+
+// segment is what one stretch of one execution produced: its effects and
+// messages, resolved, and the object whose method produced them, which is
+// the "by" of its moves and the speaker of its speech. A document checked on
+// its own is one segment; a call tree (M5) is a list of them in call order.
+type segment struct {
+	this     world.ObjID
+	effects  []contract.ResolvedEffect
+	messages []contract.ResolvedMessage
+}
+
+// segmentEvents builds the events of a list of segments in call order, each
+// segment's effects and then its messages, as effectEvents describes. base
+// is the world before the first segment and after the world after the last;
+// a refusal's segments hold messages only, and after is base.
+func segmentEvents(base, after *world.World, segs []segment, actor world.ObjID) ([]world.Event, error) {
 	var events []world.Event
 	add := func(kind string, room, recipient world.ObjID, payload map[string]any) error {
 		b, err := json.Marshal(payload)
@@ -336,7 +353,22 @@ func effectEvents(base *world.World, out *contract.Outcome, this, actor world.Ob
 		return world.Nothing // a new object starts nowhere
 	}
 
-	for _, eff := range out.Effects {
+	for _, sg := range segs {
+		this := sg.this
+		if err := addEffects(sg.effects, this, add, locOf, where, after); err != nil {
+			return nil, err
+		}
+		if err := addMessages(sg.messages, this, add, after); err != nil {
+			return nil, err
+		}
+	}
+	return events, nil
+}
+
+// addEffects adds the events of a segment's effects.
+func addEffects(effects []contract.ResolvedEffect, this world.ObjID, add func(string, world.ObjID, world.ObjID, map[string]any) error,
+	locOf func(world.ObjID) world.ObjID, where map[world.ObjID]world.ObjID, after *world.World) error {
+	for _, eff := range effects {
 		var err error
 		switch eff.Op {
 		case contract.OpCreate:
@@ -368,11 +400,16 @@ func effectEvents(base *world.World, out *contract.Outcome, this, actor world.Ob
 			})
 		}
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
+	return nil
+}
 
-	for _, m := range out.Messages {
+// addMessages adds the events of a segment's messages.
+func addMessages(msgs []contract.ResolvedMessage, this world.ObjID, add func(string, world.ObjID, world.ObjID, map[string]any) error,
+	after *world.World) error {
+	for _, m := range msgs {
 		kind := EventMessage
 		switch m.Kind {
 		case "say":
@@ -387,7 +424,7 @@ func effectEvents(base *world.World, out *contract.Outcome, this, actor world.Ob
 				text = p
 			}
 			if err := add(kind, world.Nothing, m.ScopeID, map[string]any{"text": text}); err != nil {
-				return nil, err
+				return err
 			}
 			continue
 		}
@@ -409,19 +446,19 @@ func effectEvents(base *world.World, out *contract.Outcome, this, actor world.Ob
 			payload["words"] = m.Words
 		}
 		if err := add(kind, m.ScopeID, world.Nothing, payload); err != nil {
-			return nil, err
+			return err
 		}
 		for _, k := range readers {
 			id, err := world.ParseObjID(k)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			if err := add(kind, world.Nothing, id, map[string]any{"text": m.Personal[k]}); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
-	return events, nil
+	return nil
 }
 
 // readable reports whether anyone may read property name of obj in w: name

@@ -293,3 +293,10 @@ func decodeString(r json.RawMessage) (string, bool) {
 	}
 	return s, true
 }
+
+// CheckWellFormed reports whether data is exactly one JSON value, with only
+// white space around it, and no object anywhere in it has two equal keys.
+// It is the first half of the strict reading that every contract and
+// effects document gets, for other strict readers such as the mechanical
+// rule parser (internal/mech) to share.
+func CheckWellFormed(data []byte) error { return checkWellFormed(data) }

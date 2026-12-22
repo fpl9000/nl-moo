@@ -81,6 +81,11 @@ type CallRule struct {
 	MayRefuse bool
 }
 
+// SystemSignaturePrefix begins the signature of a hook or of accept, such as
+// "system:on_enter" (§4.3): methods that the engine runs on events and that no
+// typed command or call reaches.
+const SystemSignaturePrefix = "system:"
+
 // Values of RunsAs (§4.4, "Acting as the typing player").
 const (
 	RunsAsOwner  = "owner"
@@ -442,6 +447,26 @@ func CheckReads(reads []string, ctx SaveContext) error {
 		}
 	}
 	return nil
+}
+
+// CheckValue reports whether v, a raw JSON value, satisfies the rule: its
+// type and its range. The save-time checks of a mechanical rule (M5) use it
+// for a literal value, as the validator does for every value.
+func (vr *ValueRule) CheckValue(v json.RawMessage) error { return vr.checkValue(v) }
+
+// AllowsKind reports whether a value of the given JSON kind ("string",
+// "number", "boolean", "null", "list" or "map") could satisfy the rule's
+// type. The save-time checks use it for a computed value whose kind is
+// evident from its expression (§4.5, "Save-time checks"). An object
+// reference is a string, so a string may satisfy the type object.
+func (vr *ValueRule) AllowsKind(kind string) bool {
+	switch vr.Type {
+	case TypeAny, kind:
+		return true
+	case TypeObject:
+		return kind == TypeString
+	}
+	return false
 }
 
 // checkValue reports whether v, a raw JSON value, satisfies the rule: its

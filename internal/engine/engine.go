@@ -51,6 +51,14 @@ type Config struct {
 	// invariants, so this is a cross-check for tests; it costs time in
 	// proportion to the size of the world.
 	CheckInvariants bool
+	// Rand supplies the server's random draws for mechanical rules (§7.6;
+	// §4.5, "Evaluation", step 2), uniform in [0, 1). It is one of the
+	// plan's determinism seams, so tests can fix it. nil means
+	// math/rand/v2.
+	Rand func() float64
+	// NewID gives each executions row, and each invocation, its ID (§5),
+	// a UUID. It is a determinism seam too. nil means random UUIDs.
+	NewID func() string
 }
 
 // Snapshot is one published state of the world: an immutable World and the
@@ -101,6 +109,12 @@ func Start(w *world.World, cfg Config) (*Engine, error) {
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
+	}
+	if cfg.Rand == nil {
+		cfg.Rand = defaultRand
+	}
+	if cfg.NewID == nil {
+		cfg.NewID = newUUID
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	e := &Engine{

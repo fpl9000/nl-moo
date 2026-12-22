@@ -356,7 +356,12 @@ func (w *World) Move(obj, dest ObjID) error {
 	}
 	if d := w.objects[dest]; d != nil {
 		d = w.own(d)
-		d.Contents = append(d.Contents, obj)
+		// Contents are kept in object-number order, oldest first, as Load
+		// rebuilds them (§7.8, "Order of contents"; M1 rework item R3), so
+		// a world in memory and the same world reloaded list contents
+		// alike.
+		i, _ := slices.BinarySearch(d.Contents, obj)
+		d.Contents = slices.Insert(d.Contents, i, obj)
 	}
 	o.Location = dest
 	return nil
@@ -669,7 +674,7 @@ func (w *World) SetMethod(obj ObjID, m Method) error {
 	} else if !json.Valid(m.Contract) {
 		return fmt.Errorf("%w: contract of %q is not valid JSON", ErrBadMethod, m.Name)
 	}
-	if m.Perms&^MethodExec != 0 {
+	if m.Perms&^(MethodExec|MethodRead) != 0 {
 		return fmt.Errorf("%w: unknown permission bits on %q", ErrBadMethod, m.Name)
 	}
 	if m.Care == "" {
@@ -691,9 +696,14 @@ func (w *World) SetMethod(obj ObjID, m Method) error {
 	}
 
 	// Number the version (§5): one more than the method replaced, if any.
+	// A method new on this object, including an override of an inherited
+	// one, starts with the r bit set (§4.4, "Who may read a method"):
+	// clearing it is a later edit, as @perms makes one (M7).
 	prev := 0
 	if old, ok := o.Methods[MethodKey(m.Name)]; ok {
 		prev = old.Version
+	} else {
+		m.Perms |= MethodRead
 	}
 	m.Version = max(m.Version, prev+1)
 	if err := checkRuleFrom(&m); err != nil {
