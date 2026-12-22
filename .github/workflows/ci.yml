@@ -10,15 +10,18 @@
 # Once the checks pass, the "binaries" job builds the 64-bit (amd64)
 # executables for Windows and Linux and keeps them as downloadable artifacts
 # of the run. When the run was started by pushing a tag whose name starts
-# with "v" or "m" (a release such as v0.1.0, or a milestone such as m5), the
-# "release" job also attaches them to a GitHub release named after the tag.
+# with "v", "m" or "M" (a release such as v0.1.0, or a milestone such as m5
+# or Milestone-M5), the "release" job also attaches them to a GitHub release
+# named after the tag.
 
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ["v*", "m*"] # release and milestone tags; see the "release" job
+    # Release and milestone tags; see the "release" job. GitHub matches these
+    # patterns case-sensitively, so "m*" and "M*" are both needed.
+    tags: ["v*", "m*", "M*"]
   pull_request:
 
 # Read-only access to the repository is all these jobs need.
@@ -205,9 +208,16 @@ jobs:
           cat SHA256SUMS
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            # The release exists already (the tag was pushed again after
-            # being moved): replace its files with these.
+            # The release exists already (made by hand on GitHub, or the tag
+            # was pushed again after being moved): replace its files with
+            # these, keeping its title, notes and pre-release setting.
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber nl-moo-* SHA256SUMS
+            # Deleting a tag turns its release into a draft, and pushing the
+            # tag again doesn't undo that. The tag is back now, so publish
+            # the release again.
+            if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            fi
           else
             # --generate-notes fills the description with the pull requests
             # merged since the previous release.
