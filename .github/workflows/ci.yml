@@ -6,12 +6,19 @@
 # and the full test suite. The only difference between the two runners is
 # that Linux runs the tests under Go's race detector (-race); on Windows the
 # race detector needs a C toolchain (cgo), which the rest of the build avoids.
+#
+# Once the checks pass, the "binaries" job builds the 64-bit (amd64)
+# executables for Windows and Linux and keeps them as downloadable artifacts
+# of the run. When the run was started by pushing a tag whose name starts
+# with "v" or "m" (a release such as v0.1.0, or a milestone such as m5), the
+# "release" job also attaches them to a GitHub release named after the tag.
 
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*", "m*"] # release and milestone tags; see the "release" job
   pull_request:
 
 # Read-only access to the repository is all these jobs need.
@@ -108,3 +115,102 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then other=windows; else other=linux; fi
           GOOS=$other GOARCH=amd64 go build -o "$RUNNER_TEMP/nl-moo-$other" ./cmd/nl-moo
           echo "cross-compiled for $other/amd64"
+
+  # Build the executables people download. Both are cross-compiled on one
+  # Linux runner: with cgo off, Go needs nothing but GOOS and GOARCH to build
+  # for another OS, and the Windows build this produces is the same program
+  # the Windows test job just tested.
+  binaries:
+    needs: test # build nothing from a commit whose checks failed
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history and its tags, so "git describe" below can name
+          # the nearest tag. The default is a shallow clone without tags.
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Build for Windows and Linux (amd64)
+        run: |
+          # The version that -version reports. On a tagged commit it is the
+          # tag itself (for example m5); after it, the tag plus how many
+          # commits follow it and the commit (for example m5-3-g1a2b3c4).
+          # With no tag in the history yet, it stays "dev". Either way the
+          # -version line also shows the commit, read from the build info.
+          version=$(git describe --tags 2>/dev/null || echo dev)
+          echo "version: $version"
+
+          mkdir -p dist
+          for os in windows linux; do
+            ext=""
+            if [ "$os" = windows ]; then ext=".exe"; fi
+            # -trimpath leaves the build machine's file paths out of the
+            # binary; -X sets the version variable in package main.
+            GOOS=$os GOARCH=amd64 go build -trimpath \
+              -ldflags "-X main.version=$version" \
+              -o "dist/nl-moo-$os-amd64$ext" ./cmd/nl-moo
+          done
+          ls -l dist/
+          ./dist/nl-moo-linux-amd64 -version
+
+      # One artifact per executable, uploaded as the bare file rather than a
+      # zip (archive: false), so each downloads under its own name. GitHub
+      # keeps artifacts for 90 days, and only signed-in users can download
+      # them; release assets have neither limit.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/nl-moo-windows-amd64.exe
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/nl-moo-linux-amd64
+          archive: false
+          if-no-files-found: error
+
+  # Attach the executables to a GitHub release, only for a pushed tag. This is
+  # the one job allowed to write to the repository, which creating a release
+  # requires; every other job keeps the read-only access set at the top.
+  release:
+    needs: binaries
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Fetch the two files the binaries job uploaded into dist/.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: nl-moo-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }} # lets the gh CLI act on this repository
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          ls -l
+          # A checksum file, so a download can be checked with
+          # "sha256sum -c SHA256SUMS" (or Get-FileHash in PowerShell).
+          sha256sum nl-moo-* > SHA256SUMS
+          cat SHA256SUMS
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # The release exists already (the tag was pushed again after
+            # being moved): replace its files with these.
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber nl-moo-* SHA256SUMS
+          else
+            # --generate-notes fills the description with the pull requests
+            # merged since the previous release.
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "nl-moo $TAG" --generate-notes nl-moo-* SHA256SUMS
+          fi
