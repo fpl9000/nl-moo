@@ -11,8 +11,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
+	"sync/atomic"
 )
 
 // World holds every live object, remembers which IDs have been recycled, and
@@ -33,14 +35,78 @@ type World struct {
 	objects  map[ObjID]*Object // live objects only
 	recycled map[ObjID]bool    // IDs of recycled objects, kept so they stay unusable
 	nextID   ObjID             // the ID Create will hand out next
+
+	// gen identifies the objects this World may change in place: those
+	// whose own gen field equals it. See Fork.
+	gen uint64
 }
+
+// genCounter hands out generation numbers. Every World and every fork gets a
+// number no other World has ever had, so an Object's gen names exactly one
+// World. It is atomic only so that worlds built on different goroutines (in
+// parallel tests, say) never share a number; a single World is still not
+// safe for concurrent use.
+var genCounter atomic.Uint64
+
+func nextGen() uint64 { return genCounter.Add(1) }
 
 // New returns an empty world whose first object will be #0.
 func New() *World {
 	return &World{
 		objects:  make(map[ObjID]*Object),
 		recycled: make(map[ObjID]bool),
+		gen:      nextGen(),
 	}
+}
+
+// Fork returns a copy of w that can be changed without changing w, and that
+// costs little to make: it copies the table of objects, not the objects.
+// The fork shares every Object with w until it changes one, and then
+// changes its own copy (copy-on-write). This is the scratch world the M2
+// validator applies effects to (§7.4, step 4), and the overlay of pending
+// writes of §8.6 can be built the same way.
+//
+// Fork only reads w, so many goroutines may fork one world at once, as the
+// validators of concurrent inferences will. The price is a rule: w must not
+// be changed while any fork of it is in use, because w still changes its
+// own objects in place and the fork would see that. A caller that needs to
+// go on changing a world while keeping a view of it does what the
+// validator does: it stops changing w, keeps w as the view, and forks w
+// again to change the fork instead. Forks may themselves be forked.
+func (w *World) Fork() *World {
+	return &World{
+		objects:  maps.Clone(w.objects),
+		recycled: maps.Clone(w.recycled),
+		nextID:   w.nextID,
+		gen:      nextGen(),
+	}
+}
+
+// own returns a copy of o that this World may change, storing it in place of
+// o, unless o already belongs to this World, in which case it returns o.
+// Every mutator calls it on each object it is about to change. The copy
+// gets its own maps and slices, because the World's mutators change those
+// in place (appending to Contents, for example); property values and the
+// byte slices inside methods are never changed in place, so they can stay
+// shared.
+func (w *World) own(o *Object) *Object {
+	if o.gen == w.gen {
+		return o
+	}
+	c := *o
+	c.Aliases = slices.Clone(o.Aliases)
+	c.Contents = slices.Clone(o.Contents)
+	c.Props = maps.Clone(o.Props)
+	c.Methods = maps.Clone(o.Methods)
+	if c.Props == nil {
+		c.Props = make(map[string]Property)
+	}
+	if c.Methods == nil {
+		c.Methods = make(map[string]Method)
+	}
+	c.gen = w.gen
+	w.objects[o.ID] = &c
+	return &c
 }
 
 // Load builds a world from previously saved state, as the M3 store will do at
@@ -79,6 +145,7 @@ func Load(objs []*Object, recycled []ObjID, nextID ObjID) (*World, error) {
 			o.Methods = make(map[string]Method)
 		}
 		o.Contents = nil
+		o.gen = w.gen
 		w.objects[o.ID] = o
 	}
 
@@ -211,6 +278,7 @@ func (w *World) Create(parent ObjID, owner PlayerID, name string, flags ObjFlags
 		Flags:    flags,
 		Props:    make(map[string]Property),
 		Methods:  make(map[string]Method),
+		gen:      w.gen,
 	}
 
 	// Apply the c bit. effectiveProps returns, for each property name the
@@ -244,12 +312,15 @@ func (w *World) Move(obj, dest ObjID) error {
 	if o.Location == dest {
 		return nil
 	}
+	o = w.own(o)
 	if old := w.objects[o.Location]; old != nil {
+		old = w.own(old)
 		// slices.DeleteFunc removes every element for which the function
 		// returns true, preserving the order of the rest.
 		old.Contents = slices.DeleteFunc(old.Contents, func(id ObjID) bool { return id == obj })
 	}
 	if d := w.objects[dest]; d != nil {
+		d = w.own(d)
 		d.Contents = append(d.Contents, obj)
 	}
 	o.Location = dest
@@ -288,33 +359,95 @@ func (w *World) SetFlags(obj ObjID, flags ObjFlags) error {
 			}
 		}
 	}
+	o = w.own(o)
 	o.Flags = flags
 	return nil
 }
 
+// SystemObject is #0, the system object of §12.1, whose properties define
+// the $name shortcuts. Only wizards may write its properties (R5).
+const SystemObject ObjID = 0
+
 // reservedNames are names that can never be defined as ordinary properties,
-// because selectors and the built-in property set (§4.2) already give them a
-// meaning. "name" and "aliases" are the Object fields of those names; the
-// rest are structural attributes that change only through their own
-// operations. "description", "home" and "quota" are also built-in in §4.2,
-// but they are ordinary properties defined on the bootstrap prototypes (M3),
-// so they are not reserved here.
+// because a path (§4.5, "Paths") or the built-in property set (§4.2) already
+// gives them a meaning that is not a stored property slot:
+//
+//   - "name" and "aliases" are the Object fields of those names;
+//   - "location", "contents", "parent" and "owner" are engine fields that
+//     change only through their own operations (move, @chparent, @chown);
+//   - "quota" is a read-only view of the players.quota column (§4.2, §12.5),
+//     which only the wizard command @quota changes.
+//
+// "flags" was reserved at M1 but is not a path: flags are read with
+// has_flag() (§4.5), so the M1 rework item R6 frees it for use as an
+// ordinary property name. The other built-in properties of §4.2
+// ("description", "proper", "plural", "article", "pronouns", "home") are
+// ordinary property slots that the bootstrap database defines (M3), so they
+// are not reserved either.
 var reservedNames = map[string]bool{
 	"name": true, "aliases": true,
-	"location": true, "contents": true, "parent": true, "owner": true, "flags": true,
+	"location": true, "contents": true, "parent": true, "owner": true,
+	"quota": true,
 }
 
 // builtinFieldNames are the reserved names that are writable (by the
 // object's controller): the Name and Aliases fields.
 var builtinFieldNames = map[string]bool{"name": true, "aliases": true}
 
+// builtinProps is the one list of §4.2's built-in property names (R4), in
+// the order the design lists them. The validator checks the types of writes
+// to them, and @rmprop (M7) refuses to remove them.
+var builtinProps = []string{
+	"name", "aliases", "description", "proper", "plural", "article",
+	"pronouns", "home", "quota",
+}
+
+// BuiltinPropNames returns §4.2's built-in property names: name, aliases,
+// description, proper, plural, article, pronouns, home and quota. The
+// result is a fresh slice the caller may keep.
+func BuiltinPropNames() []string { return slices.Clone(builtinProps) }
+
+// IsBuiltinProp reports whether name is one of BuiltinPropNames.
+func IsBuiltinProp(name string) bool { return slices.Contains(builtinProps, name) }
+
+// IsObjectField reports whether name is one of the engine-maintained fields
+// that a path reads from an object rather than a property (§4.5, "Paths"):
+// name, aliases, location, contents, parent and owner.
+func IsObjectField(name string) bool {
+	switch name {
+	case "name", "aliases", "location", "contents", "parent", "owner":
+		return true
+	}
+	return false
+}
+
+// IsReadOnlyName reports whether name can never be written by a set_prop,
+// whoever asks and whatever a contract's wildcard says (§4.5, "Computed
+// names"; §7.8): the engine fields location, contents, parent and owner, and
+// the read-only quota.
+func IsReadOnlyName(name string) bool {
+	return reservedNames[name] && !builtinFieldNames[name]
+}
+
+// IsReservedName reports whether name can never be defined as an ordinary
+// property (see reservedNames).
+func IsReservedName(name string) bool { return reservedNames[name] }
+
+// NewPropPerms are the permission bits of a property added by a set_prop
+// that names a property its object does not have (§4.4, §7.8): r and c, the
+// default of LambdaCore's @property. The design says who owns such a
+// property (the object's owner) but not its bits, so this is recorded in
+// docs/decisions.md for review.
+const NewPropPerms = PropRead | PropCopy
+
 // DefineProp adds a new property to obj, like LambdaMOO's add_property. The
 // name must be non-empty, not reserved, and not already defined on obj, any
 // of its ancestors, or any of its descendants, so a name has exactly one
 // definition along every parent chain. (A child may still hold its own value
 // for an inherited property; that is an override, made by SetProp, not a
-// second definition.) p.Owner must be a live player, p.Value valid JSON, and
-// every object reference in the value must name a live object.
+// second definition.) p.Owner must be a live player, p.Value valid JSON,
+// every object reference in the value must name a live object, and if
+// p.Schema is set it must be a JSON Schema that the value satisfies.
 func (w *World) DefineProp(obj ObjID, name string, p Property) error {
 	o, err := w.live(obj)
 	if err != nil {
@@ -343,8 +476,12 @@ func (w *World) DefineProp(obj ObjID, name string, p Property) error {
 	if p.Perms&^(PropRead|PropWrite|PropCopy) != 0 {
 		return fmt.Errorf("%w: unknown permission bits on %q", ErrBadValue, name)
 	}
+	if err := checkSchema(p.Schema, p.Value); err != nil {
+		return fmt.Errorf("%v.%s: %w", obj, name, err)
+	}
 	p.Value = bytes.Clone(p.Value)
 	p.Schema = bytes.Clone(p.Schema)
+	o = w.own(o)
 	o.Props[name] = p
 	return nil
 }
@@ -356,8 +493,10 @@ func (w *World) DefineProp(obj ObjID, name string, p Property) error {
 // never changes its ancestors (LambdaMOO's semantics).
 //
 // The value must be valid JSON, and every object reference in it must name a
-// live object (§6: recycled objects cannot be referenced). SetProp checks no
-// permissions (see CheckWriteProp) and does not yet enforce schemas (M2).
+// live object (§6: recycled objects cannot be referenced), and it must satisfy
+// the slot's schema, if it has one (§4.2; §6's schema invariant). SetProp
+// checks no permissions (see CheckWriteProp) and does not check that the
+// value keeps the property's type, which the validator does (M2).
 // The writable built-ins "name" and "aliases" are not properties and are not
 // set through SetProp; reserved names return ErrNotWritable.
 func (w *World) SetProp(obj ObjID, name string, value JSONValue) error {
@@ -375,6 +514,10 @@ func (w *World) SetProp(obj ObjID, name string, value JSONValue) error {
 	if err := w.checkValue(value); err != nil {
 		return err
 	}
+	if err := checkSchema(p.Schema, value); err != nil {
+		return fmt.Errorf("%v.%s: %w", obj, name, err)
+	}
+	o = w.own(o)
 	if _, local := o.Props[name]; !local {
 		p.Schema = bytes.Clone(p.Schema) // the override gets its own copy
 	}
@@ -429,8 +572,36 @@ func (w *World) SetMethod(obj ObjID, m Method) error {
 	m.Rule = bytes.Clone(m.Rule)
 	m.Contract = bytes.Clone(m.Contract)
 	m.Reads = slices.Clone(m.Reads)
+	o = w.own(o)
 	o.Methods[m.Name] = m
 	return nil
+}
+
+// DescendantDefining reports whether a descendant of obj (not obj itself)
+// defines or holds its own value for property name, and if so returns the
+// one with the lowest ID. A set_prop that would add name to obj is rejected
+// in that case (§4.2, "Keeping one definition per name"), and the validator
+// uses the ID to name the descendant in its diagnostic.
+func (w *World) DescendantDefining(obj ObjID, name string) (ObjID, bool) {
+	for _, d := range w.descendants(obj) {
+		if _, ok := w.objects[d].Props[name]; ok {
+			return d, true
+		}
+	}
+	return Nothing, false
+}
+
+// OwnedCount returns how many live objects p owns, not counting p itself.
+// This is the number §12.5 compares with a player's quota: nothing stores
+// it, so it can never drift from the truth.
+func (w *World) OwnedCount(p PlayerID) int {
+	n := 0
+	for id, o := range w.objects {
+		if o.Owner == p && id != p {
+			n++
+		}
+	}
+	return n
 }
 
 // descendants returns every live object whose parent chain includes obj

@@ -23,8 +23,10 @@ import (
 //  2. Recycled objects cannot be referenced.
 //  3. Players are only ever in rooms or vehicles.
 //
-// (§6's fourth invariant, that property values satisfy their declared
-// schemas, arrives with the validator at M2.)
+// §6's fourth invariant, that property values satisfy their declared
+// schemas, is enforced by DefineProp and SetProp through schema.go, and
+// CheckInvariants re-checks it. The validator (internal/contract, M2) adds
+// the remaining write-time checks of §7.4, step 4.
 //
 // The per-operation checks here are used by World's mutators, so no mutation
 // can break an invariant. CheckInvariants re-checks a whole world, which Load
@@ -246,6 +248,8 @@ func (w *World) CheckInvariants() error {
 			}
 			if !json.Valid(p.Value) {
 				bad("%w: %v.%s is not valid JSON", ErrBadValue, id, name)
+			} else if err := checkSchema(p.Schema, p.Value); err != nil {
+				bad("%v.%s: %w", id, name, err)
 			}
 			if _, err := w.livePlayer(p.Owner); err != nil {
 				bad("owner of %v.%s: %w", id, name, err)
