@@ -212,3 +212,92 @@ func TestDescendantDefiningAndOwnedCount(t *testing.T) {
 		t.Errorf("OwnedCount(wiz) = %d, want 1", n)
 	}
 }
+
+// TestPropertyType covers §4.2, "A property's type": the type belongs to the
+// definition, is fixed by its first value other than null, and never
+// changes, so null clears a value and keeps its type.
+func TestPropertyType(t *testing.T) {
+	f := newFixture(t)
+	proto := f.create(t, Nothing, f.owner, "proto", FlagFertile)
+	must(t, f.w.DefineProp(proto, "lit", prop(f.owner, PropRead|PropCopy, `false`)))
+	must(t, f.w.DefineProp(proto, "note", prop(f.owner, PropRead, `null`)))
+	child := f.create(t, proto, f.owner, "child", 0)
+
+	typ := func(obj ObjID, name string) string {
+		t.Helper()
+		ty, err := f.w.PropType(obj, name)
+		must(t, err)
+		return ty
+	}
+	if typ(proto, "lit") != KindBoolean || typ(child, "lit") != KindBoolean || typ(proto, "note") != "" {
+		t.Fatal("types after definition")
+	}
+	// The c bit's copy is an own value and records no type itself.
+	if o, _ := f.w.Object(child); o.Props["lit"].Type != "" {
+		t.Errorf("own value records the type %q", o.Props["lit"].Type)
+	}
+
+	// Null clears a value and keeps the type, on the definition and on an
+	// own value alike.
+	must(t, f.w.SetProp(proto, "lit", JSONValue(`null`)))
+	wantErr(t, f.w.SetProp(proto, "lit", JSONValue(`"on"`)), ErrWrongType)
+	must(t, f.w.SetProp(child, "lit", JSONValue(`null`)))
+	wantErr(t, f.w.SetProp(child, "lit", JSONValue(`1`)), ErrWrongType)
+	must(t, f.w.SetProp(child, "lit", JSONValue(`true`)))
+
+	// A property defined with null takes the type of its first other value,
+	// even when that value is written as a descendant's own value, and the
+	// type is recorded on the definition.
+	must(t, f.w.SetProp(child, "note", JSONValue(`"hello"`)))
+	if typ(proto, "note") != KindString {
+		t.Fatalf("note's type = %q", typ(proto, "note"))
+	}
+	if o, _ := f.w.Object(proto); o.Props["note"].Type != KindString || string(o.Props["note"].Value) != "null" {
+		t.Errorf("definition slot = %+v", o.Props["note"])
+	}
+	wantErr(t, f.w.SetProp(proto, "note", JSONValue(`[1]`)), ErrWrongType)
+	must(t, f.w.SetProp(proto, "note", JSONValue(`"hi"`)))
+
+	// A definition may name its type, which its value must then have.
+	must(t, f.w.DefineProp(proto, "tags", Property{Value: JSONValue(`null`), Owner: f.owner, Type: KindList}))
+	wantErr(t, f.w.SetProp(child, "tags", JSONValue(`"x"`)), ErrWrongType)
+	wantErr(t, f.w.DefineProp(proto, "bad", Property{Value: JSONValue(`1`), Owner: f.owner, Type: KindList}), ErrWrongType)
+	wantErr(t, f.w.DefineProp(proto, "odd", Property{Value: JSONValue(`1`), Owner: f.owner, Type: "integer"}), ErrBadValue)
+	checkWorld(t, f.w)
+
+	// CheckInvariants finds the three ways a stored type can be wrong.
+	corrupt := []struct {
+		name string
+		do   func(w *World)
+		want error
+	}{
+		{"own value with a type", func(w *World) {
+			p := w.objects[child].Props["lit"]
+			p.Type = KindBoolean
+			w.objects[child].Props["lit"] = p
+		}, ErrInconsistent},
+		{"value of another type", func(w *World) {
+			p := w.objects[child].Props["lit"]
+			p.Value = JSONValue(`"on"`)
+			w.objects[child].Props["lit"] = p
+		}, ErrWrongType},
+		{"typed value on an untyped definition", func(w *World) {
+			p := w.objects[proto].Props["lit"]
+			p.Type = ""
+			p.Value = JSONValue(`true`)
+			w.objects[proto].Props["lit"] = p
+		}, ErrInconsistent},
+	}
+	for _, c := range corrupt {
+		t.Run(c.name, func(t *testing.T) {
+			w := f.w.Fork()
+			// Corrupt private copies, never objects shared with f.w.
+			w.own(w.objects[child])
+			w.own(w.objects[proto])
+			c.do(w)
+			if err := w.CheckInvariants(); !errors.Is(err, c.want) {
+				t.Fatalf("CheckInvariants = %v, want %v", err, c.want)
+			}
+		})
+	}
+}

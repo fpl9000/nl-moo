@@ -174,11 +174,19 @@ type JSONValue = json.RawMessage
 // Schema is a JSON Schema kept as JSON text. Since M2, DefineProp and SetProp
 // refuse a value that does not satisfy it, which is §6's schema invariant
 // (see schema.go).
+//
+// Type is the property's JSON type (§4.2, "A property's type"): "string",
+// "number", "boolean", "list" or "map". It belongs to the definition, so
+// only the definition's slot holds it; an own value's slot keeps it empty,
+// and so does a definition that has held only null. It is fixed by the
+// definition's first value other than null and never changes, so writing
+// null clears a value without clearing its type.
 type Property struct {
 	Value  JSONValue // the current value, as JSON text
 	Owner  PlayerID  // usually the object's owner; may differ after @chown
 	Perms  PropPerms // r, w, c
 	Schema JSONValue // optional JSON Schema; nil or null if none
+	Type   string    // the definition's JSON type; "" on own values and until set
 }
 
 // MethodKind distinguishes the two kinds of method (§4.3).

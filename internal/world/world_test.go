@@ -21,7 +21,7 @@ func loadable() ([]*Object, []ObjID, ObjID) {
 		{ID: 0, Parent: Nothing, Owner: 0, Name: "Wizard", Location: 1, Flags: FlagPlayer | FlagWizard},
 		{ID: 1, Parent: Nothing, Owner: 0, Name: "Lobby", Location: Nothing, Flags: FlagRoom},
 		{ID: 2, Parent: 3, Owner: 0, Name: "lamp", Location: 1,
-			Props: map[string]Property{"lit": prop(0, PropRead, `false`)}},
+			Props: map[string]Property{"lit": {Value: JSONValue(`false`), Owner: 0, Perms: PropRead, Type: KindBoolean}}},
 		{ID: 3, Parent: Nothing, Owner: 0, Name: "generic lamp", Location: Nothing, Flags: FlagFertile,
 			Methods: map[string]Method{"rub": nlMethod("rub", 0, MethodExec, "Glow.")}},
 	}

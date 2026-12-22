@@ -164,6 +164,27 @@ func refsInValue(v JSONValue) ([]ObjID, error) {
 	}
 }
 
+// checkPropType checks one slot against §4.2's rule on types: only the
+// definition's slot records a type, the type is a property type, and the
+// slot's value is null or of the definition's type.
+func (w *World) checkPropType(id ObjID, name string, p Property) error {
+	defObj, def := w.definition(id, name)
+	switch {
+	case defObj != id && p.Type != "":
+		return fmt.Errorf("%w: %v.%s is an own value but records the type %q", ErrInconsistent, id, name, p.Type)
+	case def.Type != "" && !isPropType(def.Type):
+		return fmt.Errorf("%w: %v.%s has the unknown type %q", ErrBadValue, defObj, name, def.Type)
+	}
+	vk := ValueKind(p.Value)
+	switch {
+	case def.Type != "" && vk != KindNull && vk != def.Type:
+		return fmt.Errorf("%w: %v.%s holds %s, but the property's type is %s", ErrWrongType, id, name, vk, def.Type)
+	case defObj == id && def.Type == "" && vk != KindNull:
+		return fmt.Errorf("%w: %v.%s holds %s but records no type", ErrInconsistent, id, name, vk)
+	}
+	return nil
+}
+
 // CheckInvariants checks a whole world: every invariant, plus the internal
 // consistency the mutators maintain (Contents is exactly the inverse of
 // Location, owners are live players, parent chains end at Nothing, and every
@@ -250,6 +271,8 @@ func (w *World) CheckInvariants() error {
 				bad("%w: %v.%s is not valid JSON", ErrBadValue, id, name)
 			} else if err := checkSchema(p.Schema, p.Value); err != nil {
 				bad("%v.%s: %w", id, name, err)
+			} else if err := w.checkPropType(id, name, p); err != nil {
+				bad("%w", err)
 			}
 			if _, err := w.livePlayer(p.Owner); err != nil {
 				bad("owner of %v.%s: %w", id, name, err)

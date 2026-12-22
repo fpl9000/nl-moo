@@ -289,6 +289,7 @@ func (w *World) Create(parent ObjID, owner PlayerID, name string, flags ObjFlags
 			if p.Perms&PropCopy != 0 {
 				p.Value = bytes.Clone(p.Value) // never share bytes between slots
 				p.Owner = owner
+				p.Type = "" // the copy is an own value; the type stays on the definition
 				o.Props[name] = p
 			}
 		}
@@ -479,6 +480,19 @@ func (w *World) DefineProp(obj ObjID, name string, p Property) error {
 	if err := checkSchema(p.Schema, p.Value); err != nil {
 		return fmt.Errorf("%v.%s: %w", obj, name, err)
 	}
+	// The definition's type: the one given, or the kind of the first value
+	// if that is not null (§4.2, "A property's type").
+	vk := ValueKind(p.Value)
+	switch {
+	case p.Type == "":
+		if vk != KindNull {
+			p.Type = vk
+		}
+	case !isPropType(p.Type):
+		return fmt.Errorf("%w: %q is not a property type", ErrBadValue, p.Type)
+	case vk != KindNull && vk != p.Type:
+		return fmt.Errorf("%w: %v.%s is a %s property, not %s", ErrWrongType, obj, name, p.Type, vk)
+	}
 	p.Value = bytes.Clone(p.Value)
 	p.Schema = bytes.Clone(p.Schema)
 	o = w.own(o)
@@ -495,12 +509,14 @@ func (w *World) DefineProp(obj ObjID, name string, p Property) error {
 // The value must be valid JSON, and every object reference in it must name a
 // live object (§6: recycled objects cannot be referenced), and it must satisfy
 // the slot's schema, if it has one (§4.2; §6's schema invariant). SetProp
-// checks no permissions (see CheckWriteProp) and does not check that the
-// value keeps the property's type, which the validator does (M2).
+// checks no permissions (see CheckWriteProp). The value must also be null or
+// of the property's type, which its definition records; the first value
+// other than null that a property defined with null receives fixes that
+// type on the definition (§4.2, "A property's type").
 // The writable built-ins "name" and "aliases" are not properties and are not
 // set through SetProp; reserved names return ErrNotWritable.
 func (w *World) SetProp(obj ObjID, name string, value JSONValue) error {
-	o, err := w.live(obj)
+	_, err := w.live(obj)
 	if err != nil {
 		return err
 	}
@@ -517,7 +533,26 @@ func (w *World) SetProp(obj ObjID, name string, value JSONValue) error {
 	if err := checkSchema(p.Schema, value); err != nil {
 		return fmt.Errorf("%v.%s: %w", obj, name, err)
 	}
-	o = w.own(o)
+	// The property's type lives on its definition. A value other than null
+	// must have it; the first such value fixes it (§4.2).
+	defObj, def := w.definition(obj, name)
+	vk := ValueKind(value)
+	if def.Type != "" && vk != KindNull && vk != def.Type {
+		return fmt.Errorf("%w: %v.%s is a %s property, not %s", ErrWrongType, obj, name, def.Type, vk)
+	}
+	if def.Type == "" && vk != KindNull {
+		d := w.own(w.objects[defObj])
+		dp := d.Props[name]
+		dp.Type = vk
+		d.Props[name] = dp
+		if defObj == obj {
+			p.Type = vk // the slot written below is the definition itself
+		}
+	}
+	o := w.own(w.objects[obj]) // re-read: the definition may be obj, just copied above
+	if defObj != obj {
+		p.Type = "" // an own value carries no type of its own
+	}
 	if _, local := o.Props[name]; !local {
 		p.Schema = bytes.Clone(p.Schema) // the override gets its own copy
 	}
@@ -575,6 +610,75 @@ func (w *World) SetMethod(obj ObjID, m Method) error {
 	o = w.own(o)
 	o.Methods[m.Name] = m
 	return nil
+}
+
+// Kinds of JSON value, as ValueKind names them. A property's type (§4.2) is
+// one of these other than KindNull.
+const (
+	KindNull    = "null"
+	KindBoolean = "boolean"
+	KindNumber  = "number"
+	KindString  = "string"
+	KindList    = "list"
+	KindMap     = "map"
+)
+
+// ValueKind names the kind of a JSON value by its first character. An object
+// reference is a string. It assumes v is valid JSON and returns "" for an
+// empty value.
+func ValueKind(v JSONValue) string {
+	v = bytes.TrimSpace(v)
+	if len(v) == 0 {
+		return ""
+	}
+	switch v[0] {
+	case 'n':
+		return KindNull
+	case 't', 'f':
+		return KindBoolean
+	case '"':
+		return KindString
+	case '[':
+		return KindList
+	case '{':
+		return KindMap
+	}
+	return KindNumber
+}
+
+// isPropType reports whether t can be a property's type.
+func isPropType(t string) bool {
+	switch t {
+	case KindBoolean, KindNumber, KindString, KindList, KindMap:
+		return true
+	}
+	return false
+}
+
+// definition returns the object that defines property name as seen from obj,
+// and its slot: the highest slot of that name on obj's parent chain (§4.2:
+// the highest row of a name is the definition, every lower one an own
+// value). The property must exist.
+func (w *World) definition(obj ObjID, name string) (ObjID, Property) {
+	where, slot := Nothing, Property{}
+	_ = w.walkChain(obj, func(o *Object) bool { // obj is known live here
+		if p, ok := o.Props[name]; ok {
+			where, slot = o.ID, p
+		}
+		return false
+	})
+	return where, slot
+}
+
+// PropType returns the type of property name as seen from obj (§4.2, "A
+// property's type"): the type recorded on its definition, or "" when the
+// definition has held only null, so that any type may still be written.
+func (w *World) PropType(obj ObjID, name string) (string, error) {
+	if _, _, err := w.LookupProp(obj, name); err != nil {
+		return "", err
+	}
+	_, def := w.definition(obj, name)
+	return def.Type, nil
 }
 
 // DescendantDefining reports whether a descendant of obj (not obj itself)
