@@ -241,25 +241,3 @@ func kindName(v any) string {
 	}
 	return fmt.Sprintf("a %T", v)
 }
-
-// describe renders a value briefly for an error message, never more than a
-// few dozen characters, so that a diagnostic cannot carry a long property
-// value.
-func describe(v any) string {
-	switch t := v.(type) {
-	case world.ObjID:
-		return t.String()
-	case string:
-		if len(t) > 24 {
-			return strconv.Quote(t[:24] + "...")
-		}
-		return strconv.Quote(t)
-	case float64:
-		return formatNumber(t)
-	case bool:
-		return strconv.FormatBool(t)
-	case nil:
-		return "null"
-	}
-	return kindName(v)
-}

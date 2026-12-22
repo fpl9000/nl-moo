@@ -388,7 +388,7 @@ func parseEffect(raw json.RawMessage, where string, depth int) (*EffectTmpl, err
 			return nil, err
 		}
 		if !contract.IsPlaceholder(e.Ref) {
-			return nil, fmt.Errorf("%s.ref: %q is not a placeholder; write #new1, #new2, ...", where, e.Ref)
+			return nil, fmt.Errorf("%s.ref: %q is not a placeholder such as #new1", where, e.Ref)
 		}
 		if e.Parent, err = f.requiredSelector("parent"); err != nil {
 			return nil, err
