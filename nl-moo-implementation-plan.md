@@ -2,7 +2,7 @@
 
 Nov 17, 2026 · **Last updated:** 2026-12-22 · M0 to M3 are merged; M4 is next.
 
-This plan proposes how to build the NL-MOO server described in `llm-moo-design-v2.md` (in `fpl9000/ai-docs`, `main` branch; this plan tracks the version last updated 2026-12-21) in small, independently testable increments. Section references such as §7.4 point into that design document so each milestone can be cross-checked against it. The superseded v1 design (`llm-moo-design.md`, distributed inference over MCP) was not used except to understand what v2 deliberately removed.
+This plan proposes how to build the NL-MOO server described in `llm-moo-design-v2.md` (in `fpl9000/ai-docs`, `main` branch; this plan tracks the version last updated 2026-12-22) in small, independently testable increments. Section references such as §7.4 point into that design document so each milestone can be cross-checked against it. The superseded v1 design (`llm-moo-design.md`, distributed inference over MCP) was not used except to understand what v2 deliberately removed.
 
 ## 1. Principles behind the sequence
 
@@ -123,7 +123,7 @@ Each milestone lists what it builds, which design sections it implements, how it
 
 **Design sections:** §6, §7.4 steps 5-6, §14.3.
 
-**Simplification I recommend here:** §14.3 asks for an immutable world value published through `atomic.Pointer[World]` with structural sharing of unchanged objects. That is the right end state, but it is the most intricate code in the server. For M4 I suggest a simpler, clearly correct read model (readers take a read lock, or ask the writer for a copy of what they need), hidden behind a small interface, with the structural-sharing version swapped in at M15 once benchmarks show it matters. This is a deliberate sequencing deviation from §14.3, so it is listed as a decision for you in section 5.
+**Read model (C2, decided Dec 22, 2026):** §14.3 asks for an immutable world value published through `atomic.Pointer[World]` with structural sharing of unchanged objects. M4 builds that with one simplification, the copy-on-write fork: for each commit the writer forks the published world with M2's `World.Fork`, applies the change to the fork, commits it through the store (M3's `Delta` gives the changed objects), and publishes the fork through `atomic.Pointer`, so readers take snapshots without a lock and a published world never changes. Each commit copies only the table of object pointers, not the objects, so its cost is one pointer per object plus the changed objects; full structural sharing of the table itself is not built. Design §14.3 records this. M15 replaces it only if profiling shows the copy matters.
 
 **Tests:** concurrency stress tests run under `-race` (many goroutines issuing conflicting transactions while invariants are checked after each commit); stale-read-set tests for the re-validate path of §6; a test that a `set_prop` adding a property is rejected at commit when another transaction has meanwhile defined the name on a descendant (§4.2, "Keeping one definition per name"); tests that the event sequence numbers in memory and in SQLite agree; and a test that two transactions that each create an object when one unit of quota is left commit only one.
 
@@ -251,7 +251,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
 
 ### M15. Operations hardening
 
-**Builds:** reconnect catch-up from per-room and per-player ring buffers (§10 item 3 and "Event scope"), retention of execution rows, with `method_versions` rows other than the live one deleted once no kept `executions` row names them (§5), nightly `VACUUM INTO` backups (§5), wizard-only `@usage`, `@usage PLAYER` and `@usage OBJECT`, printing the day's and the last seven days' spend, highest first (§9.3, "Arguments of the other built-ins"), hot-object leases (§6), and the structural-sharing read model if benchmarks justify it. There is no TLS listener (design §13.4, decided Dec 21, 2026): the SSH listener of M6b is the encrypted way in.
+**Builds:** reconnect catch-up from per-room and per-player ring buffers (§10 item 3 and "Event scope"), retention of execution rows, with `method_versions` rows other than the live one deleted once no kept `executions` row names them (§5), nightly `VACUUM INTO` backups (§5), wizard-only `@usage`, `@usage PLAYER` and `@usage OBJECT`, printing the day's and the last seven days' spend, highest first (§9.3, "Arguments of the other built-ins"), hot-object leases (§6), and, only if profiling asks for it, a read model that shares the table of object pointers between commits instead of copying it (C2). There is no TLS listener (design §13.4, decided Dec 21, 2026): the SSH listener of M6b is the encrypted way in.
 
 **Done when:** the server can run unattended for a week with backups and bounded log growth, with players connecting over SSH.
 
@@ -322,7 +322,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 ### C. Places where the plan proposes deviating from the design
 
 - **C1. Interim `@program/raw`** (M7), so NL methods can be tested five milestones before the Programmer exists. Approved.
-- **C2. A simpler read model first** (M4), with §14.3's `atomic.Pointer` structural sharing deferred to M15 and behind an interface.
+- **C2. The read model** (M4). **Decided (Dec 22, 2026):** the copy-on-write fork. For each commit the writer forks the published world, applies the change to the fork, commits it through the store, and publishes the fork through `atomic.Pointer`, so readers take snapshots without a lock. Each commit copies the table of object pointers, not the objects; full structural sharing as in §14.3 is not built, and M15 replaces this only if profiling asks. Design §14.3 notes the simplification. The plan first proposed a read lock or copies from the writer, with §14.3's model deferred to M15.
 - **C3. Cassette keying** by prompt hash (strict, my preference) or by scenario name (more forgiving).
 - **C4. Structured output instead of fenced-JSON extraction.** §7.4 step 1 extracts JSON if the model wraps it in prose. The Anthropic API can instead constrain the response to a JSON schema (structured output or a forced tool call), which should remove most parse failures. I suggest using that, while keeping the strict parser because the validator must never trust its input.
 
@@ -335,7 +335,7 @@ The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shel
 - **Specification gaps cause rework.** B1, B2 and B6 in particular shape large amounts of code. Settling them in writing before M5 is cheaper than refactoring after.
 - **The validator is the security boundary.** A bug there is a world-corrupting bug. Mitigated by building it second, fuzzing it, and never letting any milestone bypass it (mechanical rules included).
 - **Model output reliability.** Even with structured output, models will misread prose. The design already contains this by fizzling; the risk is mostly user experience, measured from M9 onward in the `executions` log.
-- **Concurrency bugs in the engine.** Mitigated by the single writer, `-race` in CI, and deferring structural sharing until it is needed.
+- **Concurrency bugs in the engine.** Mitigated by the single writer, `-race` in CI, and a copy-on-write read model in which a published world never changes (C2).
 - **Cost and rate limits during development.** Live calls only by hand, a token cap on live tests, and cassettes everywhere else keep development spend close to zero.
 - **Prompt caching may not engage.** Providers only cache prefixes above a minimum length, and the fixed preamble may start out shorter than that. Worth measuring at M9 rather than assuming the §15.3 savings.
 - **Hook amplification** (§15.2) is the largest cost risk once NPCs exist. M12 tests inference counts directly.
@@ -344,4 +344,4 @@ The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shel
 
 ## 7. Suggested next step
 
-A1, A2, A3 and C1 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M3 are merged, and every B item is decided in the design. M4 (the engine: single writer and commit pipeline) is next, and it needs one decision first: C2, whether M4 starts with the simpler read model this plan recommends, with §14.3's structural sharing deferred to M15. Still open, and not blocking M4: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.
+A1, A2, A3 and C1 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M3 are merged, and every B item is decided in the design. M4 (the engine: single writer and commit pipeline) is next, built on the copy-on-write read model that Fran chose for C2 on Dec 22, 2026. Still open, and not blocking M4: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.
