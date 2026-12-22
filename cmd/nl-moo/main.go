@@ -9,9 +9,13 @@
 // behavior is written in natural language and interpreted by an LLM, while all
 // state changes are validated and committed by deterministic Go code.
 //
-// At milestone M0 this is only a skeleton. It parses its command-line flags
-// and can print its version; the server itself arrives in later milestones
-// (see nl-moo-implementation-plan.md at the top of the repository).
+// At milestone M3 it has two subcommands, besides printing its version:
+//
+//	nl-moo init <db>   create a new world database (design §12.1)
+//	nl-moo dump <db>   print a readable listing of a world's objects
+//
+// The server itself, "nl-moo serve <db>", arrives in later milestones (see
+// nl-moo-implementation-plan.md at the top of the repository).
 //
 // Go note: a directory under cmd/ holding a "package main" with a main
 // function is the conventional layout for a Go executable. "go build
@@ -27,6 +31,8 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+
+	"golang.org/x/term"
 )
 
 // version is the release version reported by -version. It defaults to "dev"
@@ -38,33 +44,75 @@ import (
 // It is a var rather than a const because -X can only set variables.
 var version = "dev"
 
-// main is deliberately tiny: it hands the real work to run, which takes its
-// arguments and output streams as parameters and returns an exit status
-// instead of calling os.Exit itself. That separation lets tests call run
-// directly with fake arguments and in-memory buffers, which is a common Go
-// pattern for testing a command's behavior without building and spawning
-// the binary.
-func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+// console is the program's connection to the person running it: where it
+// writes, and how it reads a password. Passing it to run, instead of using
+// os.Stdout and the terminal directly, lets tests supply buffers and a fake
+// terminal.
+type console struct {
+	stdout, stderr io.Writer
+	// isTerminal reports whether standard input is an interactive
+	// terminal, where a person can type a password.
+	isTerminal func() bool
+	// readPassword reads one line from the terminal without echoing it.
+	readPassword func() ([]byte, error)
 }
 
+// realConsole is the console of the running process. golang.org/x/term
+// switches the terminal's echo off and on again on both Windows and Linux;
+// os.Stdin.Fd() is a file descriptor on Linux and a handle on Windows, and
+// the package accepts either as an int.
+func realConsole() *console {
+	fd := int(os.Stdin.Fd())
+	return &console{
+		stdout:       os.Stdout,
+		stderr:       os.Stderr,
+		isTerminal:   func() bool { return term.IsTerminal(fd) },
+		readPassword: func() ([]byte, error) { return term.ReadPassword(fd) },
+	}
+}
+
+// main is deliberately tiny: it hands the real work to run, which takes its
+// arguments and console as parameters and returns an exit status instead of
+// calling os.Exit itself. That separation lets tests call run directly with
+// fake arguments and in-memory buffers, which is a common Go pattern for
+// testing a command's behavior without building and spawning the binary.
+func main() {
+	os.Exit(run(os.Args[1:], realConsole()))
+}
+
+// Exit statuses: 0 for success, 1 for a failure, and 2 for a command-line
+// usage error (the status the standard flag package uses).
+const (
+	exitOK    = 0
+	exitFail  = 1
+	exitUsage = 2
+)
+
+// usage is the overall usage text.
+const usage = `Usage:
+  nl-moo [-version]
+  nl-moo init <db>    create a new world database
+  nl-moo dump <db>    list the objects of a world database
+
+Flags:
+`
+
 // run parses args (the command line without the program name), does what
-// the flags ask, and returns the process exit status: 0 for success, 2 for a
-// command-line usage error (the same status the standard flag package uses).
-func run(args []string, stdout, stderr io.Writer) int {
+// they ask, and returns the process exit status.
+func run(args []string, c *console) int {
 	// A FlagSet is an independent set of flags. Using our own, rather than
 	// the package-level flag.CommandLine, keeps run free of global state so
 	// tests can call it repeatedly. ContinueOnError makes Parse return an
 	// error instead of exiting the process, which run turns into a status.
 	fs := flag.NewFlagSet("nl-moo", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs.SetOutput(c.stderr)
 
 	// fs.Bool returns a *bool that Parse fills in. Go's flag package accepts
 	// both -version and --version, so either spelling works.
 	showVersion := fs.Bool("version", false, "print the version and exit")
 
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), "Usage: nl-moo [flags]\n\nFlags:\n")
+		fmt.Fprint(fs.Output(), usage)
 		fs.PrintDefaults()
 	}
 
@@ -73,29 +121,57 @@ func run(args []string, stdout, stderr io.Writer) int {
 		// already printed the usage text, so that is a success. Any other
 		// error (an unknown flag, say) has also been reported by Parse.
 		if errors.Is(err, flag.ErrHelp) {
-			return 0
+			return exitOK
 		}
-		return 2
-	}
-
-	// Anything left after the flags is a positional argument. Nothing takes
-	// one yet (subcommands such as "init" and "dump" arrive at M3), so
-	// reject them rather than silently ignoring them.
-	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "nl-moo: unexpected argument %q\n", fs.Arg(0))
-		fs.Usage()
-		return 2
+		return exitUsage
 	}
 
 	if *showVersion {
-		fmt.Fprintln(stdout, versionString())
-		return 0
+		fmt.Fprintln(c.stdout, versionString())
+		return exitOK
 	}
 
-	// With no flags there is nothing to do yet, so say so plainly.
-	fmt.Fprintln(stderr, versionString())
-	fmt.Fprintln(stderr, "nl-moo: the server is not implemented yet; this build is the M0 skeleton.")
-	return 0
+	// Parse stops at the first argument that is not a flag, which is the
+	// subcommand, and leaves it and everything after it in fs.Args().
+	if fs.NArg() == 0 {
+		fmt.Fprintln(c.stderr, versionString())
+		fmt.Fprintln(c.stderr, "nl-moo: the server is not implemented yet; this build can create a world (init) and list one (dump).")
+		fs.Usage()
+		return exitOK
+	}
+	switch cmd, rest := fs.Arg(0), fs.Args()[1:]; cmd {
+	case "init":
+		return runInit(rest, c)
+	case "dump":
+		return runDump(rest, c)
+	default:
+		fmt.Fprintf(c.stderr, "nl-moo: unknown command %q\n", cmd)
+		fs.Usage()
+		return exitUsage
+	}
+}
+
+// dbArg parses a subcommand's arguments, which are its own flags (none yet,
+// but -h works) followed by exactly one database path, and returns the
+// path, or the exit status to stop with.
+func dbArg(name, summary string, args []string, c *console) (string, int, bool) {
+	fs := flag.NewFlagSet("nl-moo "+name, flag.ContinueOnError)
+	fs.SetOutput(c.stderr)
+	fs.Usage = func() {
+		fmt.Fprintf(fs.Output(), "Usage: nl-moo %s <db>\n\n%s\n", name, summary)
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return "", exitOK, false
+		}
+		return "", exitUsage, false
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintf(c.stderr, "nl-moo %s: want one database path, got %d arguments\n", name, fs.NArg())
+		fs.Usage()
+		return "", exitUsage, false
+	}
+	return fs.Arg(0), exitOK, true
 }
 
 // versionString returns a one-line description of this build, for example:

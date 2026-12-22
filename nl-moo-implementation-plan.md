@@ -1,6 +1,6 @@
 # NL-MOO implementation and test plan
 
-Nov 17, 2026 · **Last updated:** 2026-12-22 · M0, M1 and M2 are merged; M3 is next.
+Nov 17, 2026 · **Last updated:** 2026-12-22 · M0 to M3 are merged; M4 is next.
 
 This plan proposes how to build the NL-MOO server described in `llm-moo-design-v2.md` (in `fpl9000/ai-docs`, `main` branch; this plan tracks the version last updated 2026-12-21) in small, independently testable increments. Section references such as §7.4 point into that design document so each milestone can be cross-checked against it. The superseded v1 design (`llm-moo-design.md`, distributed inference over MCP) was not used except to understand what v2 deliberately removed.
 
@@ -114,6 +114,8 @@ Each milestone lists what it builds, which design sections it implements, how it
 **Tests:** round-trip tests (build a world in memory, commit, reload, compare); `init` with input that is not a terminal printing a generated password once that then verifies against `#2`'s stored hash, and with two typed passwords that do not match refusing to create the database; atomicity tests that force a failure partway through a commit and check that neither state nor events were written; a test that `Contents` is correctly rebuilt from `location` on load, since §4.1 says it is never stored; a test that `#8` to `#13` exist as frozen placeholders and `#14` is `$player_start`; and a test that a method with both a body and a rule, and one with aliases, round-trips through the store (R1, R2). Tests use SQLite's in-memory mode, so they leave no files behind.
 
 **Done when:** `nl-moo init` creates a database you can inspect with `sqlite3`, and reloading it reproduces the same world.
+
+**Built (Dec 22, 2026):** as above, plus a small `internal/password` package (argon2id hashing and generated passwords) that `init` needs now and M6's accounts will share. The choices M3 made where the design is silent, the handful of places where the store differs from §14.2's sketch, and the work M3 hands to later milestones (notably a migration for the method `r` bit of B27, which `methods.perms` will need) are listed under M3 in `docs/decisions.md`.
 
 ### M4. The engine: single writer and commit pipeline
 
@@ -342,4 +344,4 @@ The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shel
 
 ## 7. Suggested next step
 
-A1, A2, A3 and C1 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0, M1 and M2 are merged, and every B item is decided in the design, so M3 (persistence and the bootstrap database) can start whenever you say. Still open, and none of them blocks M3: C2 (the read model, M4), C3 (cassette keying, M8) and C4 (structured output, M9). M2's choices that the design left open, and the few places where M2 hands work to M3 to M5, are listed under M2 in `docs/decisions.md`.
+A1, A2, A3 and C1 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M3 are merged, and every B item is decided in the design. M4 (the engine: single writer and commit pipeline) is next, and it needs one decision first: C2, whether M4 starts with the simpler read model this plan recommends, with §14.3's structural sharing deferred to M15. Still open, and not blocking M4: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.

@@ -278,17 +278,53 @@ func (w *World) CheckInvariants() error {
 				bad("owner of %v.%s: %w", id, name, err)
 			}
 		}
-		for _, name := range sortedNames(o.Methods) {
-			m := o.Methods[name]
-			if m.Name != name {
-				bad("%w: %v stores method %q under the name %q", ErrBadMethod, id, m.Name, name)
+		for _, key := range sortedNames(o.Methods) {
+			m := o.Methods[key]
+			if err := checkMethodNames(&m); err != nil {
+				bad("%v: %w", id, err)
+				continue
+			}
+			if MethodKey(m.Name) != key {
+				bad("%w: %v stores method %q under the key %q", ErrBadMethod, id, m.Name, key)
 			}
 			if _, err := m.Kind(); err != nil {
 				bad("%v: %w", id, err)
 			}
-			if _, err := w.livePlayer(m.Owner); err != nil {
-				bad("owner of %v:%s: %w", id, name, err)
+			if m.Version < 1 {
+				bad("%w: %v:%s has version %d", ErrBadMethod, id, m.Name, m.Version)
+			} else if err := checkRuleFrom(&m); err != nil {
+				bad("%v: %w", id, err)
 			}
+			if !m.Care.Valid() || m.Budget < 0 || m.Perms&^MethodExec != 0 {
+				bad("%w: %v:%s has a bad care level, budget or permission bits", ErrBadMethod, id, m.Name)
+			}
+			if _, err := w.livePlayer(m.Owner); err != nil {
+				bad("owner of %v:%s: %w", id, m.Name, err)
+			}
+			// Each pair of methods once: only those with a later key.
+			for _, k2 := range sortedNames(o.Methods) {
+				if k2 <= key {
+					continue
+				}
+				other := o.Methods[k2]
+				if c := nameClash(&m, &other); c != "" {
+					bad("%w: on %v, %s could both match one typed word", ErrNameTaken, id, c)
+				}
+			}
+		}
+	}
+
+	// Accounts (§5's players table) belong to players: live player objects,
+	// or recycled objects, whose rows are kept until what becomes of them
+	// is designed (§9.2, "Left for later").
+	for _, id := range sortedKeys(w.accounts) {
+		if o := w.objects[id]; o != nil && !o.Flags.Has(FlagPlayer) {
+			bad("%w: %v has an account but is not a player", ErrInconsistent, id)
+		} else if o == nil && !w.recycled[id] {
+			bad("%w: account for %v, which is not an object", ErrInconsistent, id)
+		}
+		if err := checkAccount(id, w.accounts[id]); err != nil {
+			bad("%w", err)
 		}
 	}
 

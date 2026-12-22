@@ -9,11 +9,12 @@
 // methods, single-inheritance lookup through the parent chain, the ownership
 // and permission rules of design §4.4, and the engine invariants of design §6.
 //
-// Everything here is in memory only. There is no persistence (that is M3,
-// internal/store) and no concurrency: a World is not safe for use by more
-// than one goroutine at a time, except that many goroutines may Fork one
-// world that nothing is changing. The M4 engine will own the single World
-// instance on its writer goroutine and give readers snapshots.
+// Everything here is in memory. internal/store writes a World to SQLite
+// and reads it back (§5), using the CommittedTx type defined here. There is
+// no concurrency: a World is not safe for use by more than one goroutine at
+// a time, except that many goroutines may Fork one world that nothing is
+// changing. The M4 engine will own the single World instance on its writer
+// goroutine and give readers snapshots.
 //
 // The package is split by concern:
 //
@@ -23,6 +24,12 @@
 //   - world.go: World, the container of all objects, the small set of
 //     in-memory mutators that the invariants and inheritance rules need, and
 //     Fork, a cheap copy-on-write copy that the validator applies effects to.
+//   - methods.go: the rules for method names and aliases (§4.3), and when
+//     two of them on one object clash.
+//   - accounts.go: players' accounts, the players table of §5 (password
+//     hash, quota), and InitPlayer, which makes a new player object a player.
+//   - tx.go: Event and CommittedTx, what one commit writes to the store, and
+//     Delta, which works out a fork's changes.
 //   - inherit.go: parent-chain lookup of inherited properties and methods.
 //   - invariants.go: the containment, recycled-reference and player-placement
 //     invariants, checked on every mutation and over a whole world at load.

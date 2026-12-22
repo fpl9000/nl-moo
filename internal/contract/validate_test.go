@@ -524,3 +524,23 @@ func TestValidateText(t *testing.T) {
 	expectVerdict(t, ValidateText(in, []byte(`{"result": "ok", "effects": [{"op": "teleport"}]}`)), RejectedParse, "unknown op")
 	expectVerdict(t, ValidateText(in, []byte(`I would rather not.`)), RejectedParse, "no JSON")
 }
+
+// TestQuotaFromAccounts: with no QuotaSource given, the create check reads
+// the quota from the world's players table (§4.1, §5), which M3 supplies.
+func TestQuotaFromAccounts(t *testing.T) {
+	dispenser := `{"creates": [{"parent": "$thing", "max": 3}], "moves": [{"object": "created", "to": ["caller"]}]}`
+	coin := `{"op": "create", "ref": "#new1", "parent": "$thing", "name": "silver coin"}`
+	doc := `{"result": "ok", "effects": [` + coin + `]}`
+
+	w := newWorld(t)
+	out := Validate(lampInput(t, w, dispenser, doc))
+	expectVerdict(t, out, Accepted, "")
+
+	// Fran's quota is exactly what she owns now: no room for one more.
+	w = newWorld(t)
+	if err := w.SetAccount(fran, world.Account{PwHash: "h", Quota: w.OwnedCount(fran)}); err != nil {
+		t.Fatal(err)
+	}
+	out = Validate(lampInput(t, w, dispenser, doc))
+	expectVerdict(t, out, RejectedPerms, "quota of")
+}

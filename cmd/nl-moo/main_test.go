@@ -13,10 +13,31 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"runtime"
 	"strings"
 	"testing"
 )
+
+// testConsole returns a console that writes to stdout and stderr. With
+// typed nil it is not a terminal; otherwise it is one, and each call of
+// readPassword returns the next line of typed.
+func testConsole(stdout, stderr io.Writer, typed []string) *console {
+	return &console{
+		stdout:     stdout,
+		stderr:     stderr,
+		isTerminal: func() bool { return typed != nil },
+		readPassword: func() ([]byte, error) {
+			if len(typed) == 0 {
+				return nil, errors.New("no more input")
+			}
+			line := typed[0]
+			typed = typed[1:]
+			return []byte(line), nil
+		},
+	}
+}
 
 // TestRun drives run through a few command lines and checks the exit status
 // and output of each. It is written in Go's table-driven style: each case is
@@ -52,7 +73,7 @@ func TestRun(t *testing.T) {
 			name:       "help is not an error",
 			args:       []string{"-h"},
 			wantStatus: 0,
-			wantStderr: "Usage: nl-moo",
+			wantStderr: "nl-moo init <db>",
 		},
 		{
 			name:       "unknown flag is a usage error",
@@ -61,10 +82,28 @@ func TestRun(t *testing.T) {
 			wantStderr: "flag provided but not defined",
 		},
 		{
-			name:       "positional argument is a usage error",
+			name:       "unknown command is a usage error",
 			args:       []string{"serve"},
 			wantStatus: 2,
-			wantStderr: `unexpected argument "serve"`,
+			wantStderr: `unknown command "serve"`,
+		},
+		{
+			name:       "init needs a database path",
+			args:       []string{"init"},
+			wantStatus: 2,
+			wantStderr: "want one database path",
+		},
+		{
+			name:       "dump takes only one path",
+			args:       []string{"dump", "a.db", "b.db"},
+			wantStatus: 2,
+			wantStderr: "want one database path",
+		},
+		{
+			name:       "subcommand help is not an error",
+			args:       []string{"init", "-h"},
+			wantStatus: 0,
+			wantStderr: "Usage: nl-moo init <db>",
 		},
 	}
 
@@ -73,7 +112,7 @@ func TestRun(t *testing.T) {
 			// bytes.Buffer satisfies io.Writer, so it can stand in for
 			// os.Stdout and os.Stderr and capture what run writes.
 			var stdout, stderr bytes.Buffer
-			status := run(tc.args, &stdout, &stderr)
+			status := run(tc.args, testConsole(&stdout, &stderr, nil))
 
 			if status != tc.wantStatus {
 				t.Errorf("status = %d, want %d (stderr: %q)", status, tc.wantStatus, stderr.String())

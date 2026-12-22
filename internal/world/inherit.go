@@ -104,6 +104,9 @@ func (w *World) LookupProp(obj ObjID, name string) (Property, ObjID, error) {
 // LookupMethod finds method name as seen from obj, exactly as LookupProp
 // does for properties: obj's own method if it has one, otherwise the nearest
 // ancestor's. It returns the method and the ID of the object defining it.
+// Names are matched by MethodKey, so without regard to case (§4.3), and only
+// against a method's Name: aliases are for typed commands, which the parser
+// (M6) matches.
 // The Rule, Contract and Reads of the returned Method share memory with the
 // World's copy, so treat them as read-only.
 func (w *World) LookupMethod(obj ObjID, name string) (Method, ObjID, error) {
@@ -111,8 +114,9 @@ func (w *World) LookupMethod(obj ObjID, name string) (Method, ObjID, error) {
 		found Method
 		where = Nothing
 	)
+	key := MethodKey(name)
 	err := w.walkChain(obj, func(o *Object) bool {
-		if m, ok := o.Methods[name]; ok {
+		if m, ok := o.Methods[key]; ok {
 			found, where = m, o.ID
 			return true
 		}

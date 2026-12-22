@@ -94,8 +94,8 @@ type Input struct {
 	// than a rejection. It must agree with Contract.RunsAs.
 	ActingAsPlayer bool
 	// Quotas supplies players' object quotas for the quota check of a
-	// create (§7.3, check 3). nil gives every player DefaultQuota, the
-	// stand-in until M3.
+	// create (§7.3, check 3). nil means State, whose accounts hold the
+	// players table (§5); a test may supply a FixedQuota instead.
 	Quotas QuotaSource
 }
 
@@ -224,8 +224,11 @@ func Validate(in Input) *Outcome {
 	if v.c == nil {
 		v.c = &EffectContract{RunsAs: RunsAsOwner}
 	}
-	if v.quotas == nil {
-		v.quotas = FixedQuota(DefaultQuota)
+	if v.quotas == nil && in.State != nil {
+		// The world keeps the players table, and players.quota is the
+		// only record of each quota (§4.1, §5), so it is the source to use
+		// unless a test supplies another.
+		v.quotas = in.State
 	}
 	v.counts = make([]int, len(v.c.Creates))
 

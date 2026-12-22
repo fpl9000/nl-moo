@@ -82,5 +82,8 @@ func prop(owner PlayerID, perms PropPerms, value string) Property {
 
 // nlMethod is a shorthand for a natural-language method.
 func nlMethod(name string, owner PlayerID, perms MethodPerms, body string) Method {
-	return Method{Name: name, Owner: owner, Perms: perms, Body: body}
+	// The defaults SetMethod would fill in, so a method built here can be
+	// put straight into an Object's map and still pass CheckInvariants.
+	return Method{Name: name, Owner: owner, Perms: perms, Body: body,
+		Contract: JSONValue(`{}`), Care: CareNormal, Budget: DefaultBudget, Version: 1}
 }
