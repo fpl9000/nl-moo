@@ -6,13 +6,22 @@ NL-MOO is a LambdaMOO-inspired virtual world. Players connect over telnet, walk 
 
 ## Status
 
-This repository is at milestone **M4**: the in-memory object model in `internal/world` (objects, properties, methods as data, inheritance lookup, the permission rules, the engine invariants and property schemas); in `internal/contract` the effect contracts, the selector language, the effects document and the validator that checks every document against its method's contract and the world's permission rules before anything changes; persistence: `internal/store` writes the world through to a SQLite database (pure Go, no C compiler needed) and loads it back at boot, and `internal/bootstrap` holds the starting world, objects `#0` to `#14`; and now `internal/engine`, the single writer through which every change flows, with lock-free snapshots for readers, per-property version stamps, and the freshness check and atomic commit of each effects document. The `nl-moo` binary can create a world and list one, and continuous integration runs on Linux and Windows. There is no server yet. The milestones that build it are listed in the plan below.
+This repository is at milestone **M4**: the in-memory object model in `internal/world` (objects, properties, methods as data, inheritance lookup, the permission rules, the engine invariants and property schemas); in `internal/contract` the effect contracts, the selector language, the effects document and the validator that checks every document against its method's contract and the world's permission rules before anything changes; persistence: `internal/store` writes the world through to a SQLite database (pure Go, no C compiler needed) and loads it back at boot, and `internal/bootstrap` holds the starting world, objects `#0` to `#14`; and now `internal/engine`, the single writer through which every change flows, with lock-free snapshots for readers, per-property version stamps, and the freshness check and atomic commit of each effects document. The `nl-moo` binary can create a world and list one, and continuous integration runs on Linux and Windows and builds downloadable 64-bit executables for both. There is no server yet. The milestones that build it are listed in the plan below.
 
 ## Documents
 
 - [`nl-moo-implementation-plan.md`](nl-moo-implementation-plan.md) is the plan of record: seventeen milestones, M0 to M15 plus M6b, each ending in a pull request. Changes to the plan land as edits to that file.
 - [`docs/decisions.md`](docs/decisions.md) is a running log of decisions made along the way, including answers to the specification gaps the plan lists.
 - The design itself is [`llm-moo-design-v2.md`](https://github.com/fpl9000/ai-docs/blob/main/llm-moo-design-v2.md) in the `fpl9000/ai-docs` repository. Section references such as §7.4 in the plan point into it.
+
+## Downloading a build
+
+Continuous integration builds 64-bit (amd64) executables for Windows and Linux, `nl-moo-windows-amd64.exe` and `nl-moo-linux-amd64`, so you don't have to build them yourself. Each is a single file with no other files to install.
+
+- **Tagged releases.** Pushing a tag whose name starts with `v` or `m` (a release such as `v0.1.0`, or a milestone such as `m5`) creates a [GitHub release](https://github.com/fpl9000/nl-moo/releases) named after the tag, with both executables and a `SHA256SUMS` file attached. Anyone can download these, with no time limit. For example: `git tag m5 && git push origin m5`.
+- **Every other build.** Each CI run on `main` or on a pull request keeps both executables as artifacts of that run for 90 days. Open the run from the repository's [Actions](https://github.com/fpl9000/nl-moo/actions/workflows/ci.yml) tab and find them under **Artifacts** at the bottom of its summary page. GitHub lets only signed-in users download artifacts.
+
+A downloaded Linux executable loses its execute permission, so run `chmod +x nl-moo-linux-amd64` once before `./nl-moo-linux-amd64 -version`. On Windows, `.\nl-moo-windows-amd64.exe -version` works as downloaded, though Windows may warn the first time that the file came from the internet. The version a CI build reports is the nearest tag (or `dev` before the first tag) followed by the commit it was built from.
 
 ## Building and testing
 
