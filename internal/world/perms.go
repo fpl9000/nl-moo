@@ -114,11 +114,19 @@ func (w *World) CheckReadProp(p PlayerID, obj ObjID, name string) error {
 // children that the children's owners cannot tamper with.
 //
 // "name" and "aliases" are writable by whoever controls the object. The
-// structural attributes are never writable as properties, by anyone: they
-// change only through their own operations, so this returns ErrNotWritable.
+// structural attributes and the read-only quota are never writable as
+// properties, by anyone: they change only through their own operations, so
+// this returns ErrNotWritable.
+//
+// No one but a wizard may write any property of #0, the system object,
+// whatever its bits say (§12.1; M1 rework item R5), because one write there
+// redirects a $name for every method in the world.
 func (w *World) CheckWriteProp(p PlayerID, obj ObjID, name string) error {
 	o, err := w.target(p, obj)
 	if err != nil {
+		return err
+	}
+	if err := w.checkSystemObject(p, obj); err != nil {
 		return err
 	}
 	if builtinFieldNames[name] {
@@ -140,6 +148,15 @@ func (w *World) CheckWriteProp(p PlayerID, obj ObjID, name string) error {
 	return deny(p, fmt.Sprintf("write %v.%s", obj, name))
 }
 
+// checkSystemObject refuses p any write to a property of #0 unless p is a
+// wizard (§12.1, R5).
+func (w *World) checkSystemObject(p PlayerID, obj ObjID) error {
+	if obj == SystemObject && !w.IsWizard(p) {
+		return deny(p, "change the properties of the system object #0, which only wizards may change")
+	}
+	return nil
+}
+
 // CheckChangePropInfo decides whether p may change obj.name's permission bits
 // or schema: only the property's owner or a wizard. The r and w bits grant
 // nothing here, since they are about the value, not the slot.
@@ -158,11 +175,15 @@ func (w *World) CheckChangePropInfo(p PlayerID, obj ObjID, name string) error {
 }
 
 // CheckDefineProp decides whether p may add a new property to obj: only
-// whoever controls the object. (LambdaMOO also allows this with an object
-// "w" bit; the design has no such bit, so the owner and wizards only.)
+// whoever controls the object, and only a wizard on #0 (R5). (LambdaMOO also
+// allows this with an object "w" bit; the design has no such bit, so the
+// owner and wizards only.)
 func (w *World) CheckDefineProp(p PlayerID, obj ObjID) error {
 	o, err := w.target(p, obj)
 	if err != nil {
+		return err
+	}
+	if err := w.checkSystemObject(p, obj); err != nil {
 		return err
 	}
 	if w.Controls(p, o.Owner) {

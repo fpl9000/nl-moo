@@ -171,15 +171,14 @@ type JSONValue = json.RawMessage
 
 // Property is a named, typed, permission-bearing slot on an object (§4.2).
 //
-// The design's Schema is a parsed JSON Schema. Schema enforcement on writes is
-// listed among §6's invariants but the plan schedules it with the validator,
-// so at M1 Schema is kept as uninterpreted JSON text and nothing checks
-// values against it yet.
+// Schema is a JSON Schema kept as JSON text. Since M2, DefineProp and SetProp
+// refuse a value that does not satisfy it, which is §6's schema invariant
+// (see schema.go).
 type Property struct {
 	Value  JSONValue // the current value, as JSON text
 	Owner  PlayerID  // usually the object's owner; may differ after @chown
 	Perms  PropPerms // r, w, c
-	Schema JSONValue // optional JSON Schema, uninterpreted at M1; nil if none
+	Schema JSONValue // optional JSON Schema; nil or null if none
 }
 
 // MethodKind distinguishes the two kinds of method (§4.3).
@@ -278,4 +277,10 @@ type Object struct {
 	Flags    ObjFlags            // player, room, exit, wizard, fertile, frozen, vehicle
 	Props    map[string]Property // local property slots (definitions and overrides)
 	Methods  map[string]Method   // local methods (definitions and overrides)
+
+	// gen records which World may change this Object in place: the one
+	// whose own gen equals it. Any other World that holds the pointer
+	// shares it with a fork (see World.Fork) and must copy it before
+	// writing. It is unexported because only the World manages it.
+	gen uint64
 }

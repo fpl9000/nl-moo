@@ -1,6 +1,6 @@
 # NL-MOO implementation and test plan
 
-Nov 17, 2026 · **Last updated:** 2026-12-21 · M0 and M1 are merged; M2 is next.
+Nov 17, 2026 · **Last updated:** 2026-12-22 · M0, M1 and M2 are merged; M3 is next.
 
 This plan proposes how to build the NL-MOO server described in `llm-moo-design-v2.md` (in `fpl9000/ai-docs`, `main` branch; this plan tracks the version last updated 2026-12-21) in small, independently testable increments. Section references such as §7.4 point into that design document so each milestone can be cross-checked against it. The superseded v1 design (`llm-moo-design.md`, distributed inference over MCP) was not used except to understand what v2 deliberately removed.
 
@@ -339,4 +339,4 @@ The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shel
 
 ## 7. Suggested next step
 
-A1, A2, A3 and C1 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 and M1 are merged, and every B item is now decided in the design, so M2 (effects documents, contracts and the validator) can start whenever you say. Still open, and none of them blocks M2: C2 (the read model, M4), C3 (cassette keying, M8) and C4 (structured output, M9).
+A1, A2, A3 and C1 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0, M1 and M2 are merged, and every B item is decided in the design, so M3 (persistence and the bootstrap database) can start whenever you say. Still open, and none of them blocks M3: C2 (the read model, M4), C3 (cassette keying, M8) and C4 (structured output, M9). M2's choices that the design left open, and the few places where M2 hands work to M3 to M5, are listed under M2 in `docs/decisions.md`.

@@ -125,7 +125,7 @@ func TestPropertyOwnerNotObjectOwner(t *testing.T) {
 func TestBuiltinPropertyPermissions(t *testing.T) {
 	f := newFixture(t)
 	thing := f.create(t, Nothing, f.owner, "thing", 0)
-	for _, name := range []string{"name", "aliases", "location", "contents", "parent", "owner", "flags"} {
+	for _, name := range []string{"name", "aliases", "location", "contents", "parent", "owner", "quota"} {
 		for _, pr := range f.principals(who{true, true, true}) {
 			t.Run("read "+name+"/"+pr.name, func(t *testing.T) {
 				expect(t, f.w.CheckReadProp(pr.id, thing, name), pr.want)
@@ -139,7 +139,7 @@ func TestBuiltinPropertyPermissions(t *testing.T) {
 			})
 		}
 	}
-	for _, name := range []string{"location", "contents", "parent", "owner", "flags"} {
+	for _, name := range []string{"location", "contents", "parent", "owner", "quota"} {
 		for _, pr := range f.principals(who{}) {
 			t.Run("write "+name+"/"+pr.name, func(t *testing.T) {
 				wantErr(t, f.w.CheckWriteProp(pr.id, thing, name), ErrNotWritable)
