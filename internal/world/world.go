@@ -14,6 +14,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 	"sync/atomic"
 )
 
@@ -395,6 +396,36 @@ func (w *World) SetFlags(obj ObjID, flags ObjFlags) error {
 	}
 	o = w.own(o)
 	o.Flags = flags
+	return nil
+}
+
+// SetName replaces obj's Name, the built-in name property of §4.2. The name
+// must not be empty or only white space, which is what the validator's
+// check of a write to name also requires. Like every mutator here it checks
+// no permissions (CheckWriteProp decides who may write name).
+func (w *World) SetName(obj ObjID, name string) error {
+	o, err := w.live(obj)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(name) == "" {
+		return fmt.Errorf("%w: the name of %v cannot be empty", ErrBadValue, obj)
+	}
+	o = w.own(o)
+	o.Name = name
+	return nil
+}
+
+// SetAliases replaces obj's Aliases, the built-in aliases property of §4.2.
+// An empty list is stored as nil, so "no aliases" has one representation.
+// It checks no permissions.
+func (w *World) SetAliases(obj ObjID, aliases []string) error {
+	o, err := w.live(obj)
+	if err != nil {
+		return err
+	}
+	o = w.own(o)
+	o.Aliases = cloneOrNil(aliases)
 	return nil
 }
 

@@ -1,6 +1,6 @@
 # NL-MOO implementation and test plan
 
-Nov 17, 2026 · **Last updated:** 2026-12-22 · M0 to M3 are merged; M4 is next.
+Nov 17, 2026 · **Last updated:** 2026-12-22 · M0 to M4 are merged; M5 is next.
 
 This plan proposes how to build the NL-MOO server described in `llm-moo-design-v2.md` (in `fpl9000/ai-docs`, `main` branch; this plan tracks the version last updated 2026-12-22) in small, independently testable increments. Section references such as §7.4 point into that design document so each milestone can be cross-checked against it. The superseded v1 design (`llm-moo-design.md`, distributed inference over MCP) was not used except to understand what v2 deliberately removed.
 
@@ -128,6 +128,8 @@ Each milestone lists what it builds, which design sections it implements, how it
 **Tests:** concurrency stress tests run under `-race` (many goroutines issuing conflicting transactions while invariants are checked after each commit); stale-read-set tests for the re-validate path of §6; a test that a `set_prop` adding a property is rejected at commit when another transaction has meanwhile defined the name on a descendant (§4.2, "Keeping one definition per name"); tests that the event sequence numbers in memory and in SQLite agree; and a test that two transactions that each create an object when one unit of quota is left commit only one.
 
 **Done when:** a stress test of thousands of random legal and illegal transactions leaves the world satisfying every invariant, with no race reports.
+
+**Built (Dec 22, 2026):** as above, in a new package `internal/engine` rather than `internal/world`, because the commit runs the validator, which already imports `world`. The validator now applies writes to `name` and `aliases` to its result world, which the engine commits. The choices M4 made where the design is silent, including what makes a stale read material and the payload and audience of each event an effects document emits, are listed under M4 in `docs/decisions.md`.
 
 ### M5. Mechanical methods and the core prototypes
 
@@ -344,4 +346,4 @@ The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shel
 
 ## 7. Suggested next step
 
-A1, A2, A3 and C1 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M3 are merged, and every B item is decided in the design. M4 (the engine: single writer and commit pipeline) is next, built on the copy-on-write read model that Fran chose for C2 on Dec 22, 2026. Still open, and not blocking M4: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.
+A1, A2, A3, C1 and C2 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M4 are merged, and every B item is decided in the design. M4 built the engine on the copy-on-write read model that Fran chose for C2 on Dec 22, 2026, and M5 (mechanical methods and the core prototypes) is next. Still open, and not blocking M4: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.

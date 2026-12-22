@@ -21,7 +21,8 @@ package contract
 //     property's type, which its definition records (§4.2).
 //
 // Steps 5 and 6, the freshness check and the commit, belong to the engine
-// (M4). Validate is a pure function, as §14.2 requires: it reads the world
+// (internal/engine, M4), which runs Validate again against the current
+// world at commit. Validate is a pure function, as §14.2 requires: it reads the world
 // it is given and never changes it, does no I/O, and reads no clock and no
 // random source, so the same input always gives the same outcome.
 //
@@ -36,7 +37,8 @@ package contract
 //     the contract and goes on as if the callee changed nothing, which is
 //     right for a document checked on its own, and M5 and M8 interleave the
 //     callees' documents;
-//   - the recount of the quota at commit, and the read-set stamps, at M4.
+//   - the recount of the quota at commit and the read-set stamps, which the
+//     engine (M4) does by validating again against the current world.
 
 import (
 	"bytes"
@@ -128,9 +130,9 @@ type Outcome struct {
 	// (§7.3), so these are valid only within After.
 	Created map[string]world.ObjID
 	// After is the world with the document's effects applied: a fork of
-	// Input.State, which the caller may use as the next overlay (§8.6).
-	// Names and aliases written by the document are checked but not
-	// applied to it, because they cannot break an invariant.
+	// Input.State, which the caller may use as the next overlay (§8.6),
+	// and which the engine (M4) commits. Since M4 it includes the names
+	// and aliases the document writes.
 	After *world.World
 }
 
@@ -465,9 +467,19 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 		}
 	}
 	switch {
-	case world.IsObjectField(name):
-		// Checked, not applied: see Outcome.After.
-		return nil
+	case name == "name":
+		s, _ := decodeString(res.Value) // checkBuiltinValue made sure it is one
+		if err := v.scratch.SetName(x, s); err != nil {
+			return reject(RejectedInvariant, "%s: %v", what, err)
+		}
+	case name == "aliases":
+		var list []string
+		if err := json.Unmarshal(res.Value, &list); err != nil {
+			return reject(RejectedInvariant, "%s: %v", what, err)
+		}
+		if err := v.scratch.SetAliases(x, list); err != nil {
+			return reject(RejectedInvariant, "%s: %v", what, err)
+		}
 	case res.Adds:
 		if d, ok := v.scratch.DescendantDefining(x, name); ok {
 			return reject(RejectedInvariant, "%s: %s was not added: %s, a descendant of %s, already defines %s",

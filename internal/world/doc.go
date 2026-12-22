@@ -13,8 +13,9 @@
 // and reads it back (§5), using the CommittedTx type defined here. There is
 // no concurrency: a World is not safe for use by more than one goroutine at
 // a time, except that many goroutines may Fork one world that nothing is
-// changing. The M4 engine will own the single World instance on its writer
-// goroutine and give readers snapshots.
+// changing. The engine (internal/engine, M4) relies on that: its writer
+// goroutine forks the published world for each commit, and publishes the
+// fork as an immutable snapshot that readers may read and fork freely.
 //
 // The package is split by concern:
 //
