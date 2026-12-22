@@ -544,3 +544,21 @@ func TestQuotaFromAccounts(t *testing.T) {
 	out = Validate(lampInput(t, w, dispenser, doc))
 	expectVerdict(t, out, RejectedPerms, "quota of")
 }
+
+// TestNameAndAliasesApplied checks that writes to the built-in name and
+// aliases are applied to Outcome.After, which the engine commits (M4).
+func TestNameAndAliasesApplied(t *testing.T) {
+	w := newWorld(t)
+	out := Validate(lampInput(t, w, `{"writes": [{"prop": "this.name", "type": "any"}, {"prop": "this.aliases", "type": "any"}]}`,
+		`{"result": "ok", "effects": [
+		    {"op": "set_prop", "obj": "this", "prop": "name", "value": "old lamp"},
+		    {"op": "set_prop", "obj": "this", "prop": "aliases", "value": ["lamp", "relic"]}]}`))
+	expectVerdict(t, out, Accepted, "")
+	o, _ := out.After.Object(lamp)
+	if o.Name != "old lamp" || len(o.Aliases) != 2 || o.Aliases[1] != "relic" {
+		t.Errorf("after: name %q, aliases %q", o.Name, o.Aliases)
+	}
+	if orig, _ := w.Object(lamp); orig.Name != "lamp" {
+		t.Errorf("the input world changed: %q", orig.Name)
+	}
+}
