@@ -29,10 +29,10 @@ func getProp(t *testing.T, w *World, obj ObjID, name string) (string, ObjID, Pla
 func TestPropertyInheritanceAndOverride(t *testing.T) {
 	f := newFixture(t)
 	proto := f.create(t, Nothing, f.wiz, "generic lamp", FlagFertile)
-	must(t, f.w.DefineProp(proto, "lit", prop(f.wiz, PropRead, `false`)))
+	must(t, f.w.DefineProp(proto, "lit", prop(f.wiz, PropRead, `"off"`)))
 	lamp := f.create(t, proto, f.owner, "brass lamp", 0)
 
-	if v, holder, owner := getProp(t, f.w, lamp, "lit"); v != "false" || holder != proto || owner != f.wiz {
+	if v, holder, owner := getProp(t, f.w, lamp, "lit"); v != `"off"` || holder != proto || owner != f.wiz {
 		t.Fatalf("inherited: got %s from %v owned by %v", v, holder, owner)
 	}
 
@@ -44,17 +44,17 @@ func TestPropertyInheritanceAndOverride(t *testing.T) {
 	}
 
 	// Writing the child overrides for the child only.
-	must(t, f.w.SetProp(lamp, "lit", JSONValue(`true`)))
-	if v, holder, owner := getProp(t, f.w, lamp, "lit"); v != "true" || holder != lamp || owner != f.wiz {
-		t.Fatalf("override: got %s from %v owned by %v; want true from the lamp, still owned by the wizard", v, holder, owner)
+	must(t, f.w.SetProp(lamp, "lit", JSONValue(`"on"`)))
+	if v, holder, owner := getProp(t, f.w, lamp, "lit"); v != `"on"` || holder != lamp || owner != f.wiz {
+		t.Fatalf("override: got %s from %v owned by %v; want \"on\" from the lamp, still owned by the wizard", v, holder, owner)
 	}
 	if v, _, _ := getProp(t, f.w, proto, "lit"); v != `"flicker"` {
 		t.Fatalf("parent changed by child write: %s", v)
 	}
 
 	// Once overridden, the child no longer follows the parent.
-	must(t, f.w.SetProp(proto, "lit", JSONValue(`false`)))
-	if v, _, _ := getProp(t, f.w, lamp, "lit"); v != "true" {
+	must(t, f.w.SetProp(proto, "lit", JSONValue(`"off"`)))
+	if v, _, _ := getProp(t, f.w, lamp, "lit"); v != `"on"` {
 		t.Fatalf("override lost: got %s", v)
 	}
 
@@ -96,14 +96,14 @@ func TestCopyBit(t *testing.T) {
 		t.Fatalf("copy followed the parent: %s", v)
 	}
 	// ...and changing the copy does not reach the prototype.
-	must(t, f.w.SetProp(chest, "open", JSONValue(`"ajar"`)))
+	must(t, f.w.SetProp(chest, "open", JSONValue(`false`)))
 	if v, _, _ := getProp(t, f.w, proto, "open"); v != "true" {
 		t.Fatalf("parent followed the copy: %s", v)
 	}
 	// The copy does not share bytes with the parent's slot.
 	po, _ := f.w.Object(proto)
 	po.Props["open"].Value[0] = 'X' // deliberately corrupt the parent's bytes
-	if v, _, _ := getProp(t, f.w, chest, "open"); v != `"ajar"` {
+	if v, _, _ := getProp(t, f.w, chest, "open"); v != `false` {
 		t.Fatalf("copy shares memory with the parent: %s", v)
 	}
 	must(t, f.w.SetProp(proto, "open", JSONValue(`true`))) // repair it

@@ -59,8 +59,19 @@ const (
 	gone     world.ObjID = 500
 )
 
-// p builds a property.
+// p builds a property's definition, whose type is fixed by its value unless
+// that is null (§4.2, "A property's type").
 func p(owner world.PlayerID, perms world.PropPerms, value string) world.Property {
+	pr := world.Property{Value: world.JSONValue(value), Owner: owner, Perms: perms}
+	if k := world.ValueKind(pr.Value); k != world.KindNull {
+		pr.Type = k
+	}
+	return pr
+}
+
+// own builds an object's own value for a property defined on an ancestor,
+// which records no type of its own.
+func own(owner world.PlayerID, perms world.PropPerms, value string) world.Property {
 	return world.Property{Value: world.JSONValue(value), Owner: owner, Perms: perms}
 }
 
@@ -92,19 +103,19 @@ func newWorld(t testing.TB) *world.World {
 		obj(cont, thing, wiz, "generic container", world.Nothing, world.FlagFertile, nil),
 		obj(garden, root, wiz, "Garden", world.Nothing, world.FlagRoom, nil),
 		obj(cellar, root, wiz, "Cellar", world.Nothing, world.FlagRoom, nil),
-		obj(fran, root, fran, "Fran", garden, world.FlagPlayer, map[string]world.Property{"proper": p(fran, rc, `true`)}),
-		obj(michelle, root, michelle, "Michelle", garden, world.FlagPlayer, map[string]world.Property{"proper": p(michelle, rc, `true`)}),
-		obj(bob, root, bob, "Bob", cellar, world.FlagPlayer, map[string]world.Property{"proper": p(bob, rc, `true`)}),
+		obj(fran, root, fran, "Fran", garden, world.FlagPlayer, map[string]world.Property{"proper": own(fran, rc, `true`)}),
+		obj(michelle, root, michelle, "Michelle", garden, world.FlagPlayer, map[string]world.Property{"proper": own(michelle, rc, `true`)}),
+		obj(bob, root, bob, "Bob", cellar, world.FlagPlayer, map[string]world.Property{"proper": own(bob, rc, `true`)}),
 		obj(genie, thing, fran, "genie", world.Nothing, 0, nil),
 		obj(lamp, thing, fran, "lamp", fran, 0, map[string]world.Property{
 			"genie_present": p(fran, world.PropRead, `true`),
-			"gold": {Value: world.JSONValue(`5`), Owner: fran, Perms: world.PropRead,
+			"gold": {Value: world.JSONValue(`5`), Owner: fran, Perms: world.PropRead, Type: world.KindNumber,
 				Schema: world.JSONValue(`{"type":"integer","minimum":0}`)},
 			"secret": p(michelle, 0, `"xyzzy"`),
 			// The values that the c bit copied from #1 when the lamp was
 			// created, owned by the lamp's owner (§4.2).
-			"description": p(fran, rc, `"A brass lamp."`),
-			"proper":      p(fran, rc, `false`),
+			"description": own(fran, rc, `"A brass lamp."`),
+			"proper":      own(fran, rc, `false`),
 			"note":        p(fran, world.PropRead, `null`),
 		}),
 		obj(brass, thing, fran, "brass lamp", world.Nothing, world.FlagFertile, nil),

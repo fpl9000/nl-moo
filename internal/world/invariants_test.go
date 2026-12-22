@@ -248,6 +248,10 @@ func TestRecycledReferences(t *testing.T) {
 	}
 	for _, v := range values {
 		t.Run("SetProp "+v.name, func(t *testing.T) {
+			// Start each case from a property defined with null, so that no
+			// earlier case's value has fixed its type (§4.2).
+			delete(f.w.objects[thing].Props, "target")
+			must(t, f.w.DefineProp(thing, "target", prop(f.owner, PropRead, `null`)))
 			wantErr(t, f.w.SetProp(thing, "target", JSONValue(v.value)), v.want)
 		})
 		t.Run("DefineProp "+v.name, func(t *testing.T) {

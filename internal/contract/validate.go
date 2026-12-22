@@ -18,7 +18,7 @@ package contract
 //     §4.4, computed from scratch, never inherited from step 2.
 //  4. Invariant and schema check: the engine invariants of §6, property
 //     schemas, the types of built-in properties, and that a write keeps a
-//     property's type.
+//     property's type, which its definition records (§4.2).
 //
 // Steps 5 and 6, the freshness check and the commit, belong to the engine
 // (M4). Validate is a pure function, as §14.2 requires: it reads the world
@@ -428,7 +428,7 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 	// Step 3, against the state the effect will apply to. A write to a
 	// property the object does not have adds it, which needs the right to
 	// add properties (§4.4).
-	old, _, lerr := v.scratch.LookupProp(x, name)
+	_, _, lerr := v.scratch.LookupProp(x, name)
 	switch {
 	case world.IsObjectField(name): // name or aliases: an Object field
 	case lerr == nil:
@@ -450,11 +450,15 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 	if err := checkBuiltinValue(name, res.Value); err != nil {
 		return reject(RejectedInvariant, "%s: %v", what, err)
 	}
-	if lerr == nil {
-		ok, nk := kindOf(old.Value), kindOf(res.Value)
-		if ok != "null" && nk != "null" && ok != nk {
-			return reject(RejectedInvariant, "%s: the property holds %s, so %s cannot be written to it",
-				what, describeKind(old.Value), describeKind(res.Value))
+	if lerr == nil && !world.IsObjectField(name) {
+		// The property's type is recorded on its definition and never
+		// changes, so null clears a value and keeps the type (§4.2, "A
+		// property's type"). SetProp enforces this too; checking here gives
+		// the clearer diagnostic.
+		typ, _ := v.scratch.PropType(x, name)
+		if nk := kindOf(res.Value); typ != "" && nk != "null" && nk != typ {
+			return reject(RejectedInvariant, "%s: %s is a %s property, so %s cannot be written to it",
+				what, where, typ, describeKind(res.Value))
 		}
 	}
 	switch {

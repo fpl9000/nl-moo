@@ -34,6 +34,9 @@ var (
 	ErrNotWritable = errors.New("not writable as a property")
 	// ErrBadValue: a value that is not valid JSON.
 	ErrBadValue = errors.New("invalid value")
+	// ErrWrongType: a value that is neither null nor of its property's type
+	// (§4.2, "A property's type").
+	ErrWrongType = errors.New("value is not of the property's type")
 	// ErrBadMethod: a malformed method, such as one with both a rule and a
 	// body.
 	ErrBadMethod = errors.New("invalid method")
