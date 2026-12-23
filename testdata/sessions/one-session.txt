@@ -10,6 +10,7 @@
 fran< Michelle has connected.
 fran> north
 michelle< Fran leaves north.
+@flush fran
 
 @login laptop Fran secret
 fran< Connected from elsewhere.
@@ -36,6 +37,7 @@ laptop< 2 players are connected.
 # and the engine sends the player home.
 michelle> north
 laptop< Michelle arrives from the south.
+@flush michelle
 @hangup laptop
 michelle< Fran has disconnected.
 michelle> look
@@ -43,6 +45,7 @@ michelle< garden
 michelle< A small walled garden, with a gate to the south.
 michelle< You see nothing here.
 michelle> s
+@flush michelle
 michelle> look
 michelle< first room
 michelle< A plain room with a doorway to the north.
