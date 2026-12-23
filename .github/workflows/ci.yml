@@ -9,10 +9,19 @@
 #
 # Once the checks pass, the "binaries" job builds the 64-bit (amd64)
 # executables for Windows and Linux and keeps them as downloadable artifacts
-# of the run. When the run was started by pushing a tag whose name starts
-# with "v", "m" or "M" (a release such as v0.1.0, or a milestone such as m5
-# or Milestone-M5), the "release" job also attaches them to a GitHub release
-# named after the tag.
+# of the run. Two jobs then publish them:
+#
+#   - "latest" runs on every push to main (every merged pull request). It
+#     moves a tag named "latest" to the pushed commit and refreshes a GitHub
+#     pre-release of the same name with the new executables, so the newest
+#     build can always be downloaded without anyone creating a tag. The
+#     workflow moves the tag itself, with its own token, because pushing a
+#     tag isn't possible from every place changes are made.
+#
+#   - "release" runs when the run was started by pushing a tag whose name
+#     starts with "v", "m" or "M" (a release such as v0.1.0, or a milestone
+#     such as m5 or Milestone-M5). It attaches the executables to a GitHub
+#     release named after the tag.
 
 name: CI
 
@@ -20,7 +29,9 @@ on:
   push:
     branches: [main]
     # Release and milestone tags; see the "release" job. GitHub matches these
-    # patterns case-sensitively, so "m*" and "M*" are both needed.
+    # patterns case-sensitively, so "m*" and "M*" are both needed. The moving
+    # "latest" tag matches none of them, and in any case a tag moved with
+    # the workflow's own token (as the "latest" job does) never starts a run.
     tags: ["v*", "m*", "M*"]
   pull_request:
 
@@ -147,7 +158,12 @@ jobs:
           # commits follow it and the commit (for example m5-3-g1a2b3c4).
           # With no tag in the history yet, it stays "dev". Either way the
           # -version line also shows the commit, read from the build info.
-          version=$(git describe --tags 2>/dev/null || echo dev)
+          #
+          # --exclude latest skips the moving "latest" tag that the "latest"
+          # job keeps on main's newest commit: without it, builds would be
+          # named latest-2-g1a2b3c4, and a milestone tag on the same commit
+          # as "latest" could lose out to it.
+          version=$(git describe --tags --exclude latest 2>/dev/null || echo dev)
           echo "version: $version"
 
           mkdir -p dist
@@ -188,6 +204,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The history and tags, only to find the previous release tag below.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       # Fetch the two files the binaries job uploaded into dist/.
       - uses: actions/download-artifact@v8
         with:
@@ -220,7 +241,116 @@ jobs:
             fi
           else
             # --generate-notes fills the description with the pull requests
-            # merged since the previous release.
+            # merged since the previous release. Name that release's tag
+            # explicitly (the nearest tag before this one, skipping the
+            # moving "latest" tag), so GitHub can't count from the "latest"
+            # pre-release instead and list almost nothing. With no earlier
+            # tag, GitHub lists everything.
+            start=()
+            if prev=$(git describe --tags --abbrev=0 --exclude latest "$TAG^" 2>/dev/null); then
+              echo "previous release tag: $prev"
+              start=(--notes-start-tag "$prev")
+            fi
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --title "nl-moo $TAG" --generate-notes nl-moo-* SHA256SUMS
+              --title "nl-moo $TAG" --generate-notes "${start[@]}" nl-moo-* SHA256SUMS
+          fi
+
+  # Keep a rolling "latest" pre-release up to date with main. This runs only
+  # for a push to main, which is what merging a pull request does; pull
+  # request runs and tag pushes skip it. Like "release", it needs write
+  # access to create the tag and the release.
+  latest:
+    needs: binaries
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Only one "latest" job at a time, so two quick merges can't interleave
+    # their tag moves and uploads. A second one waits instead of being
+    # cancelled (GitHub keeps only the newest waiting job, which is the one
+    # wanted). The run-level concurrency at the top already cancels an older
+    # run on main when a newer commit is pushed; the head check in the first
+    # step below covers the rest.
+    concurrency:
+      group: latest-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }} # lets the gh CLI act on this repository
+      TAG: latest
+    steps:
+      # If main has moved on since this run started, a newer run will publish
+      # its own build, and publishing this older one would only put the
+      # "latest" release behind main for a while. So stop here instead. The
+      # remaining steps check the "fresh" output and are skipped when false.
+      - name: Check that this commit is still the head of main
+        id: head
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          echo "head of main: $head; this run: $GITHUB_SHA"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "fresh=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main has moved on; leaving the latest release to the newer run"
+            echo "fresh=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Fetch the two files the binaries job uploaded into dist/.
+      - uses: actions/download-artifact@v8
+        if: steps.head.outputs.fresh == 'true'
+        with:
+          pattern: nl-moo-*
+          path: dist
+          merge-multiple: true
+
+      # Point the "latest" tag at this commit through the REST API. It is a
+      # lightweight tag (a plain ref, no tag object). Moving an existing tag
+      # is a forced update of its ref; the first time, the ref doesn't exist
+      # yet, so the PATCH fails and the ref is created instead.
+      - name: Move the latest tag to this commit
+        if: steps.head.outputs.fresh == 'true'
+        run: |
+          if gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" \
+               -f sha="$GITHUB_SHA" -F force=true > /dev/null 2>&1; then
+            echo "moved tag $TAG to $GITHUB_SHA"
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null
+            echo "created tag $TAG at $GITHUB_SHA"
+          fi
+
+      - name: Create or refresh the latest pre-release
+        if: steps.head.outputs.fresh == 'true'
+        run: |
+          cd dist
+          ls -l
+          # The same checksum file the tagged releases carry.
+          sha256sum nl-moo-* > SHA256SUMS
+          cat SHA256SUMS
+
+          # The release description: which commit this build is, when it was
+          # built, and where the milestone builds are. It is rewritten on
+          # every refresh.
+          short=${GITHUB_SHA:0:7}
+          when=$(date -u '+%Y-%m-%d %H:%M UTC')
+          cat > notes.md <<NOTES
+          The newest build of \`main\`, rebuilt by CI every time a change is merged. It replaces the files here each time, so it is not a stable checkpoint: for those, use a milestone or version release.
+
+          Built from commit [\`$short\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) on $when, in [this CI run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+          NOTES
+          cat notes.md
+
+          # --prerelease and --latest=false keep this release from being
+          # shown as the repository's "Latest" release, a label that stays
+          # with the newest milestone or version release. (GitHub never gives
+          # that label to a pre-release, but saying so costs nothing.)
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Replace the files (--clobber overwrites same-named ones) and the
+            # notes. The tag already points here, so the release follows it.
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber nl-moo-* SHA256SUMS
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --prerelease --latest=false --draft=false --notes-file notes.md
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --prerelease --latest=false --title "nl-moo latest (main)" \
+              --notes-file notes.md nl-moo-* SHA256SUMS
           fi
