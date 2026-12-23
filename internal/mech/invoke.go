@@ -623,7 +623,13 @@ func (r *runner) effect(et *EffectTmpl) *execOut {
 		}
 		j["obj"], j["prop"], j["value"] = obj.String(), prop, value
 	case contract.OpMove:
-		obj, err := e.selector(et.Obj, false)
+		var obj world.ObjID
+		var err error
+		if et.Obj != nil {
+			obj, err = e.selector(et.Obj, false)
+		} else {
+			obj, err = e.computedObject(et.ObjExpr)
+		}
 		if err != nil {
 			return evalFail(err)
 		}

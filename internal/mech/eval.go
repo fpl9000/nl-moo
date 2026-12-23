@@ -736,6 +736,15 @@ func (e *env) call(c *callNode) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if len(a) == 2 {
+			// match(s, where): only the contents of where (added Dec 22,
+			// 2026, for taking things out of a container).
+			where, err := e.objectArg("match", a[1])
+			if err != nil {
+				return nil, err
+			}
+			return e.matchIn(s, where)
+		}
 		return e.match(s)
 	case "id":
 		id, err := e.objectArg("id", a[0])
@@ -785,6 +794,28 @@ func (e *env) inside(a []node) (any, error) {
 
 // match finds the object that a phrase names for caller (§4.5, "Functions";
 // §9.1, step 4), or #-1 when nothing, or more than one object, matches.
+// matchIn is match(s, where): it matches the phrase by name and alias
+// among the contents of where alone, retrying without a leading article,
+// and never treats "me", "here", an object number or a $name specially
+// (§4.5, "Functions"). A where that is not a valid object gives #-1, and so
+// does a phrase that names nothing or several things there. Each object
+// compared costs one step, as for match(s).
+func (e *env) matchIn(phrase string, where world.ObjID) (any, error) {
+	if where == world.Nothing || !e.w.IsLive(where) {
+		return world.Nothing, nil
+	}
+	var cost error
+	res := MatchIn(e.w, where, phrase, func() {
+		if cost == nil {
+			cost = e.charge(1)
+		}
+	})
+	if cost != nil {
+		return nil, cost
+	}
+	return res.Obj, nil
+}
+
 func (e *env) match(phrase string) (any, error) {
 	if !e.w.IsLive(e.b.caller) || e.b.caller == world.Nothing {
 		return world.Nothing, nil
