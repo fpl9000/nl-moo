@@ -337,7 +337,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 
 ### Deliberately out of scope for the first release
 
-The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shelved proposals (§18.2); in-world mail (§18.3); learned aliases (§18.4); `on_tick` hooks; the model-migration replay harness (§17.5), deferred until a model the world uses is about to be retired, though B9 keeps the door open by making past prompts rebuildable; automatic mechanization (§17.4); a custom client (§17.2); and persisted agent transcripts (§17.7). Any of these appearing in a milestone PR should be treated as scope creep and called out.
+The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shelved proposals (§18.2); in-world mail (§18.3); learned aliases (§18.4); banners and standard messages as properties of `#0` (§18.5, added Dec 23, 2026); `on_tick` hooks; the model-migration replay harness (§17.5), deferred until a model the world uses is about to be retired, though B9 keeps the door open by making past prompts rebuildable; automatic mechanization (§17.4); a custom client (§17.2); and persisted agent transcripts (§17.7). Any of these appearing in a milestone PR should be treated as scope creep and called out.
 
 ## 6. Risks
 
