@@ -361,3 +361,24 @@ func TestWrapWidth(t *testing.T) {
 	send(t, c, "say one two three four five six seven eight nine")
 	expect(t, c, `You say, "one two three four five six seven eight nine"`)
 }
+
+// TestPageAndConnectByAlias: page and connect find a player by an alias
+// too, without regard to case (§9.2, §9.3).
+func TestPageAndConnectByAlias(t *testing.T) {
+	srv := testkit.StartServer(t, testkit.Options{})
+	srv.MakePlayer(t, "Fran", "a", 0)
+	m := srv.MakePlayer(t, "Michelle", "b", 0)
+	srv.Do(t, func(w *world.World) error { return w.SetAliases(m, []string{"Shell"}) })
+	fran := login(t, srv, "Fran", "a", 0)
+	michelle := srv.Dial(t, "michelle", 0)
+	must(t, michelle.Send("connect SHELL b"))
+	skipTo(t, michelle, "*** Connected ***")
+	michelle.LoggedInAs("Michelle")
+	must(t, michelle.Sync())
+	drain(michelle)
+	send(t, fran, "page shell hi there")
+	expect(t, fran, "Michelle has connected.")
+	expect(t, fran, "You page Michelle.")
+	must(t, michelle.Sync())
+	expect(t, michelle, `Fran pages, "hi there"`)
+}

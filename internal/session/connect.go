@@ -210,5 +210,5 @@ func (s *Server) logout(sess *Session) {
 	if err != nil {
 		s.log.Printf("session %s: recording the disconnection of %v: %v", sess.remote, player, err)
 	}
-	s.log.Printf("session %s: %v disconnected", sess.remote, player)
+	s.log.Printf("session %s: %s (%v) disconnected", sess.remote, nameOf(s.opt.Engine.Snapshot().World, player), player)
 }

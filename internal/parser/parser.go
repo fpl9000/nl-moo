@@ -294,7 +294,9 @@ func parse(w *world.World, player world.ObjID, line string, chosen map[Slot]worl
 		// Step 6: the misses.
 		for _, m := range []match{dm, im} {
 			if m.phrase != "" && m.obj == world.Nothing && !m.ambiguous() && !wordInReach(w, player, m.phrase) {
-				return Result{Reply: fmt.Sprintf("I see no %s here.", m.phrase)}
+				// The phrase as typed, less a leading article: "take the
+				// sword" reads "I see no sword here."
+				return Result{Reply: fmt.Sprintf("I see no %s here.", stripArticle(m.phrase))}
 			}
 		}
 		return Result{Reply: DontUnderstand}

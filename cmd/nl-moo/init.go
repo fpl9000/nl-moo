@@ -68,6 +68,9 @@ func runInit(args []string, c *console) int {
 
 	fmt.Fprintf(c.stderr, "nl-moo init: created the world %s (objects #0 to #%d, schema version %d)\n",
 		path, bootstrap.LastObject, store.SchemaVersion)
+	if demo {
+		fmt.Fprintln(c.stderr, "nl-moo init: added the demo objects: a garden north of the first room, the exits north and south, a brass lamp and an oak chest")
+	}
 	if generated {
 		// The one place the password appears, so the operator can copy it.
 		fmt.Fprintf(c.stdout, "The password of Wizard (#2) is: %s\n", pw)

@@ -1,6 +1,6 @@
 # NL-MOO implementation and test plan
 
-Nov 17, 2026 · **Last updated:** 2026-12-22 · M0 to M5 are merged; M6 is next.
+Nov 17, 2026 · **Last updated:** 2026-12-22 · M0 to M6 are merged; M7 is next.
 
 This plan proposes how to build the NL-MOO server described in `llm-moo-design-v2.md` (in `fpl9000/ai-docs`, `main` branch; this plan tracks the version last updated 2026-12-22) in small, independently testable increments. Section references such as §7.4 point into that design document so each milestone can be cross-checked against it. The superseded v1 design (`llm-moo-design.md`, distributed inference over MCP) was not used except to understand what v2 deliberately removed.
 
@@ -164,6 +164,8 @@ michelle< Fran takes the brass lamp.
 Transcripts live in `testdata/sessions/` and read like the §16 worked example, which makes them good documentation as well as tests. A manual smoke test with real `telnet` against a local `nl-moo` closes the milestone.
 
 **Done when:** you and Michelle (or two terminal windows) can connect, walk between two rooms, take and give objects, and see each other's actions, with no LLM anywhere.
+
+**Built (Dec 22, 2026):** as above. The parser is its own package, `internal/parser`, beside `internal/session`, and runs on the writer goroutine through a new `engine.Dispatch`, which matches a line's names and starts its method in one step. Because the building commands that make rooms and things arrive only with M7, `nl-moo init -demo` adds a second room, exits between the two, a lamp and a chest, which the transcripts in `testdata/sessions/` use too. The choices M6 made where the design is silent, including when an ambiguous phrase gets its prompt, what `last_seen` records, how output reaches a session that replaced another, the `nl-moo.toml` keys read now, and one guard added to `remove`, are listed under M6 in `docs/decisions.md`. The manual smoke test used the Linux `telnet` client in two sessions driven by `expect`.
 
 ### M6b. The SSH listener
 
@@ -349,4 +351,4 @@ The Librarian, Cartographer, Curator, Guide and Understudy agents (§11.2); shel
 
 ## 7. Suggested next step
 
-A1, A2, A3, C1 and C2 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M5 are merged, and every B item is decided in the design. M4 built the engine on the copy-on-write read model that Fran chose for C2 on Dec 22, 2026, M5 added mechanical methods and the core prototypes, and M6 (telnet sessions, parser and event bus: the first playable world) is next. Still open, and not blocking M6: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.
+A1, A2, A3, C1 and C2 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M6 are merged, and every B item is decided in the design. M4 built the engine on the copy-on-write read model that Fran chose for C2 on Dec 22, 2026, M5 added mechanical methods and the core prototypes, M6 the first playable world over telnet, and M7 (building commands without the LLM) is next; M6b (SSH) can come any time. Still open, and not blocking M7: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.

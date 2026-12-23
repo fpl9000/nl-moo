@@ -120,7 +120,7 @@ func TestParse(t *testing.T) {
 		{"accept", "reply: I don't understand that."},
 		// Misses (step 6).
 		{"take sword", "reply: I see no sword here."},
-		{"take the sword", "reply: I see no the sword here."},
+		{"take the sword", "reply: I see no sword here."},
 		{"frobnicate", "reply: I don't understand that."},
 		{"take lamp chest", "reply: I don't understand that."}, // "lamp" is a word of something here
 		{"open", "reply: I don't understand that."},            // open needs an object
