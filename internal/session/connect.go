@@ -32,6 +32,13 @@ const maxMissedDiagnostics = 10
 // source_url, because the AGPL (section 13) requires it to offer its source
 // to the people who use it over a network.
 func (s *Server) banner() string {
+	return s.bannerText() + "\n" + s.loginCommands()
+}
+
+// bannerText is the banner without the login prompt's list of commands,
+// which is what an SSH session shows, its player being connected already
+// (§9.2, "Banners appear on both").
+func (s *Server) bannerText() string {
 	var b strings.Builder
 	b.WriteString("Welcome to NL-MOO.\n")
 	b.WriteString("This server is free software under the GNU Affero General Public License,\n")
@@ -39,9 +46,47 @@ func (s *Server) banner() string {
 	if u := s.opt.Config.SourceURL; u != "" {
 		fmt.Fprintf(&b, "Its source code is at %s\n", u)
 	}
-	b.WriteString("\n")
-	b.WriteString(s.loginCommands())
 	return b.String()
+}
+
+// Authenticate checks a player's name and password, as connect does and as
+// the SSH listener's password check does (§9.2, "SSH login is by
+// password"): the name is found without regard to case among players'
+// names and aliases, and the password is checked against the player's
+// argon2id hash in players (§13.4). remote, the client's address, goes
+// into the log line of a failure, which never holds the password.
+func (s *Server) Authenticate(name, pw, remote string) (world.ObjID, bool) {
+	w := s.opt.Engine.Snapshot().World
+	p := FindPlayer(w, name)
+	acct, ok := w.Account(p)
+	if p == world.Nothing || !ok {
+		// The name is not logged: a player who typed their password
+		// where the name goes would otherwise put it in the log.
+		s.log.Printf("session %s: failed login with a name that is no player's", remote)
+		return world.Nothing, false
+	}
+	good, err := s.opt.Verify(pw, acct.PwHash)
+	if err != nil {
+		s.log.Printf("session %s: checking the password of %v: %v", remote, p, err)
+	}
+	if !good {
+		s.log.Printf("session %s: failed login as %s", remote, nameOf(w, p))
+		return world.Nothing, false
+	}
+	return p, true
+}
+
+// loginPreauth connects the player an SSH login authenticated. The player
+// is looked up again, because a wizard could have recycled it between the
+// password check and the start of the session; then it returns false, and
+// the session ends.
+func (s *Server) loginPreauth(sess *Session, player world.ObjID) bool {
+	if _, ok := s.opt.Engine.Snapshot().World.Account(player); !ok {
+		sess.writeDirect(badLogin)
+		return false
+	}
+	s.login(sess, player)
+	return true
 }
 
 // loginCommands says what may be typed before connecting.

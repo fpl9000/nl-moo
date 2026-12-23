@@ -81,6 +81,9 @@ type Reader struct {
 	buf    [512]byte
 	lines  []string // complete lines not yet returned
 	err    error
+	// plain makes IAC an ordinary byte: there is no negotiation to strip.
+	// NewPlainReader sets it, for an SSH session with no pseudo-terminal.
+	plain bool
 }
 
 // NewReader returns a Reader of src. reply receives the bytes of each
@@ -93,6 +96,18 @@ func NewReader(src io.Reader, reply func([]byte), naws func(width, height int)) 
 		naws = func(int, int) {}
 	}
 	return &Reader{src: src, reply: reply, naws: naws}
+}
+
+// NewPlainReader returns a Reader of src for a connection that is not
+// telnet, such as an SSH session whose client asked for no pseudo-terminal
+// (design §9.2, "SSH terminals get line editing in the server"): it splits
+// lines and cleans them exactly as a telnet Reader does, but byte 255 is
+// data rather than the start of a command, so nothing is stripped or
+// answered. (A 255 byte is never valid UTF-8, so it becomes U+FFFD.)
+func NewPlainReader(src io.Reader) *Reader {
+	r := NewReader(src, nil, nil)
+	r.plain = true
+	return r
 }
 
 // Greeting is what the server sends when a client connects: a request for
@@ -129,7 +144,7 @@ func (r *Reader) Feed(p []byte) {
 	for _, b := range p {
 		switch r.st {
 		case stData:
-			if b == IAC {
+			if b == IAC && !r.plain {
 				r.st = stIAC
 			} else {
 				r.data(b)

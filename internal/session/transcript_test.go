@@ -16,16 +16,20 @@ import (
 )
 
 // TestTranscripts replays every session transcript in testdata/sessions
-// (internal/testkit's runner), each against a fresh server.
+// (internal/testkit's runner), each against a fresh server, three times:
+// with its players on telnet, on SSH without a pseudo-terminal, and on SSH
+// with one (plan M6b: "the M6 transcripts can run over SSH unchanged").
 func TestTranscripts(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "..", "testdata", "sessions", "*.txt"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no transcripts found (%v)", err)
 	}
 	for _, f := range files {
-		t.Run(strings.TrimSuffix(filepath.Base(f), ".txt"), func(t *testing.T) {
-			t.Parallel()
-			testkit.RunTranscript(t, f)
-		})
+		for _, mode := range testkit.Modes {
+			t.Run(strings.TrimSuffix(filepath.Base(f), ".txt")+"/"+mode.String(), func(t *testing.T) {
+				t.Parallel()
+				testkit.RunTranscriptOver(t, f, mode)
+			})
+		}
 	}
 }

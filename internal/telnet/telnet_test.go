@@ -108,3 +108,26 @@ func TestEncode(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// TestPlainReader checks the Reader for SSH sessions without a
+// pseudo-terminal: lines split and cleaned as for telnet, but a 255 byte is
+// data (and, being invalid UTF-8, becomes U+FFFD) rather than a command
+// whose next byte would be swallowed.
+func TestPlainReader(t *testing.T) {
+	r := NewPlainReader(strings.NewReader("look\r\nsay \xff\xfb\x18hi\nlast"))
+	var got []string
+	for {
+		l, err := r.ReadLine()
+		if err != nil {
+			break
+		}
+		got = append(got, l)
+	}
+	// Telnet would read 255 251 24 as IAC WILL TERMINAL-TYPE and strip it.
+	// Here the run of invalid bytes 255 251 is one U+FFFD (as
+	// strings.ToValidUTF8 does it) and 24, a control character, is dropped.
+	want := []string{"look", "say \uFFFDhi", "last"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

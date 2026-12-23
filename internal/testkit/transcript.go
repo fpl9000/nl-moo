@@ -31,6 +31,9 @@ package testkit
 //	@flush fran                        ... and forget whatever fran has not yet read
 //	@hangup fran                       fran's connection drops, as if the network failed
 //
+// RunTranscriptOver runs a transcript with its @login clients on telnet or
+// on SSH (Mode), and the same transcript must pass every way.
+//
 // After a logged-in client types a line, the runner waits until the server
 // has finished it before going on, by having the client page itself a
 // marker and reading up to the marker. Because a session handles its lines
@@ -50,6 +53,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/telnet"
 	"github.com/fpl9000/nl-moo/internal/world"
@@ -58,15 +63,22 @@ import (
 // lineTimeout is how long a step waits for a line it expects.
 const lineTimeout = 10 * time.Second
 
-// Client is a simulated telnet player.
+// Client is a simulated player, connected over telnet (Dial) or SSH
+// (DialSSH).
 type Client struct {
-	Name    string // the client's label in the transcript
-	conn    net.Conn
-	lines   chan string // lines read, closed at the end of the connection
-	buf     []string    // lines read but not yet expected
-	player  string      // the player logged in as, "" before login
+	Name    string                  // the client's label in the transcript
+	send    func(line string) error // types a line
+	hangup  func()                  // drops the connection
+	lines   chan string             // lines read, closed at the end of the connection
+	buf     []string                // lines read but not yet expected
+	player  string                  // the player logged in as, "" before login
 	syncSeq int
 	closed  bool
+
+	// Conn and Session are the SSH connection and session of a client
+	// that DialSSH made, nil for telnet.
+	Conn    *ssh.Client
+	Session *ssh.Session
 }
 
 // Dial connects a client to the server. width, if not 0, is reported as
@@ -77,7 +89,12 @@ func (s *Server) Dial(t testing.TB, name string, width int) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Client{Name: name, conn: conn, lines: make(chan string, 1024)}
+	c := &Client{Name: name, lines: make(chan string, 1024)}
+	c.send = func(line string) error {
+		_, err := conn.Write([]byte(line + "\r\n"))
+		return err
+	}
+	c.hangup = func() { conn.Close() }
 	var wmu sync.Mutex
 	reply := func(b []byte) {
 		wmu.Lock()
@@ -110,10 +127,10 @@ func (s *Server) Dial(t testing.TB, name string, width int) *Client {
 }
 
 // Send types a line.
-func (c *Client) Send(line string) error {
-	_, err := c.conn.Write([]byte(line + "\r\n"))
-	return err
-}
+func (c *Client) Send(line string) error { return c.send(line) }
+
+// Hangup drops the client's connection, as if the network failed.
+func (c *Client) Hangup() { c.hangup() }
 
 // read returns the next line from the connection, waiting up to timeout.
 func (c *Client) read(timeout time.Duration) (string, error) {
@@ -216,8 +233,20 @@ func (c *Client) Login(player, password string) error {
 }
 
 // RunTranscript runs the transcript in the file at path (see the file
-// comment), failing the test at the first step that goes wrong.
+// comment) over telnet, failing the test at the first step that goes
+// wrong.
 func RunTranscript(t *testing.T, path string) {
+	t.Helper()
+	RunTranscriptOver(t, path, Telnet)
+}
+
+// RunTranscriptOver runs the transcript in the file at path with its
+// @login clients connecting as mode says (plan M6b): over telnet, or over
+// SSH with or without a pseudo-terminal. A client opened with @connect is
+// always a telnet client, because only telnet has a login prompt (design
+// §9.2, "SSH login is by password"), so a transcript that types connect or
+// create means the same in every mode.
+func RunTranscriptOver(t *testing.T, path string, mode Mode) {
 	t.Helper()
 	f, err := os.Open(path)
 	if err != nil {
@@ -232,11 +261,19 @@ func RunTranscript(t *testing.T, path string) {
 	if err := sc.Err(); err != nil {
 		t.Fatal(err)
 	}
-	RunSteps(t, path, steps)
+	RunStepsOver(t, path, steps, mode)
 }
 
-// RunSteps runs a transcript given as lines; where names it in failures.
+// RunSteps runs a transcript given as lines over telnet; where names it in
+// failures.
 func RunSteps(t *testing.T, where string, steps []string) {
+	t.Helper()
+	RunStepsOver(t, where, steps, Telnet)
+}
+
+// RunStepsOver is RunSteps with the @login clients connecting as mode says
+// (RunTranscriptOver).
+func RunStepsOver(t *testing.T, where string, steps []string, mode Mode) {
 	t.Helper()
 	// Configuration lines come first, because the server starts with them.
 	var cfgText []string
@@ -309,11 +346,19 @@ func RunSteps(t *testing.T, where string, steps []string) {
 				default:
 					fail("usage: @login [<client>] <player> <password>")
 				}
-				c := srv.Dial(t, name, 0)
-				clients[name] = c
-				if err := c.Login(player, pw); err != nil {
+				if mode == Telnet {
+					c := srv.Dial(t, name, 0)
+					clients[name] = c
+					if err := c.Login(player, pw); err != nil {
+						fail("%v", err)
+					}
+					break
+				}
+				c, err := srv.loginSSH(t, name, player, pw, mode)
+				if err != nil {
 					fail("%v", err)
 				}
+				clients[name] = c
 			case "@connect":
 				if len(f) != 2 {
 					fail("usage: @connect <client>")
@@ -353,7 +398,7 @@ func RunSteps(t *testing.T, where string, steps []string) {
 					fail("usage: @hangup <client>")
 				}
 				c := client(f[1], i)
-				c.conn.Close()
+				c.Hangup()
 				c.player = ""
 			default:
 				fail("unknown step")
