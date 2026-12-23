@@ -18,7 +18,6 @@ import (
 	"github.com/fpl9000/nl-moo/internal/engine"
 	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/parser"
-	"github.com/fpl9000/nl-moo/internal/telnet"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
 
@@ -30,31 +29,31 @@ const (
 	EventFlagSet      = "flag_set"
 )
 
-// writeTimeout bounds one write to a client, so a client that stops
-// reading cannot hold its session forever.
-const writeTimeout = 30 * time.Second
-
 // defaultWidth is the wrap width with no report from the client and no
 // @option width= (§9.2, "Window size sets the default wrap width").
 const defaultWidth = 80
 
-// Session is one connection, before and after its player connects.
+// Session is one connection, before and after its player connects, over
+// either listener (§9.2, "Connections").
 type Session struct {
 	srv    *Server
-	conn   net.Conn
+	t      Transport
 	remote string // the client's network address, without the port
 
-	wmu sync.Mutex // serializes writes to conn
+	// preauth is the player an SSH login has already authenticated, who is
+	// connected without a connect line; Nothing for telnet (§9.2, "SSH
+	// login is by password").
+	preauth world.ObjID
 
-	mu          sync.Mutex
-	player      world.ObjID // Nothing until connected
-	queue       *bus.Queue
-	replaced    bool // another connection took over the player (§9.2)
-	connectedAt time.Time
-	lastInput   time.Time
-	nawsWidth   int // the width the client reported, 0 if none
-	optWidth    int // the width set with @option width=, 0 if none
-	colour      bool
+	mu            sync.Mutex
+	player        world.ObjID // Nothing until connected
+	queue         *bus.Queue
+	replaced      bool // another connection took over the player (§9.2)
+	connectedAt   time.Time
+	lastInput     time.Time
+	reportedWidth int // the width the client reported (NAWS or SSH), 0 if none
+	optWidth      int // the width set with @option width=, 0 if none
+	colour        bool
 
 	// pending is a disambiguation prompt waiting for an answer (§9.1, step
 	// 4). Only the session goroutine touches it.
@@ -64,12 +63,12 @@ type Session struct {
 	closeOnce sync.Once
 }
 
-func newSession(srv *Server, conn net.Conn) *Session {
-	remote := conn.RemoteAddr().String()
+func newSession(srv *Server, t Transport, preauth world.ObjID) *Session {
+	remote := t.RemoteAddr().String()
 	if host, _, err := net.SplitHostPort(remote); err == nil {
 		remote = host
 	}
-	return &Session{srv: srv, conn: conn, remote: remote, player: world.Nothing, done: make(chan struct{})}
+	return &Session{srv: srv, t: t, remote: remote, preauth: preauth, player: world.Nothing, done: make(chan struct{})}
 }
 
 // close ends the session: its connection closes, which ends its reader, and
@@ -77,7 +76,7 @@ func newSession(srv *Server, conn net.Conn) *Session {
 func (s *Session) close() {
 	s.closeOnce.Do(func() {
 		close(s.done)
-		s.conn.Close()
+		s.t.Close()
 	})
 }
 
@@ -108,27 +107,32 @@ func (s *Session) width() int {
 	switch {
 	case s.optWidth > 0:
 		return s.optWidth
-	case s.nawsWidth > 0:
-		return s.nawsWidth
+	case s.reportedWidth > 0:
+		return s.reportedWidth
 	}
 	return defaultWidth
 }
 
-// writeRaw writes bytes to the client, closing the session on an error.
-func (s *Session) writeRaw(b []byte) {
-	s.wmu.Lock()
-	defer s.wmu.Unlock()
-	s.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
-	if _, err := s.conn.Write(b); err != nil {
-		go s.close() // not under wmu: close takes no locks, but keep it simple
+// setReportedWidth records a window width the client reported (§9.2,
+// "Window size sets the default wrap width"); 0, an unknown width, is
+// ignored.
+func (s *Session) setReportedWidth(w int) {
+	if w <= 0 {
+		return
 	}
+	s.mu.Lock()
+	s.reportedWidth = w
+	s.mu.Unlock()
 }
 
-// writeDirect writes text straight to the connection, wrapped, with CR LF
-// line ends. It is for text that belongs to this connection rather than to
-// the player: everything before login, and the last words of a session.
+// writeDirect writes text straight to the connection, wrapped; the
+// transport ends its lines as the client needs. It is for text that belongs
+// to this connection rather than to the player: everything before login,
+// and the last words of a session. A failed write closes the session.
 func (s *Session) writeDirect(text string) {
-	s.writeRaw(telnet.Encode(wrap(text, s.width()) + "\n"))
+	if err := s.t.WriteText(wrap(text, s.width()) + "\n"); err != nil {
+		go s.close()
+	}
 }
 
 // tell sends a line to the session's player through the player's queue, so
@@ -151,11 +155,22 @@ func (s *Session) run() {
 	defer s.close()
 	s.srv.log.Printf("connection from %s", s.remote)
 
+	s.t.Start(s.setReportedWidth)
 	lines := make(chan string, 16)
 	go s.read(lines)
 
-	s.writeRaw(telnet.Greeting())
-	s.writeDirect(s.srv.banner())
+	if s.preauth != world.Nothing {
+		// An SSH login: the listener has checked the password, so the
+		// session shows the banner, without the login prompt's list of
+		// commands, and connects the player at once (§9.2, "Banners
+		// appear on both").
+		s.writeDirect(s.srv.bannerText())
+		if !s.srv.loginPreauth(s, s.preauth) {
+			return
+		}
+	} else {
+		s.writeDirect(s.srv.banner())
+	}
 
 	// Before login: only connect, create, quit and help (§9.3).
 	for s.currentPlayer() == world.Nothing {
@@ -184,10 +199,16 @@ func (s *Session) run() {
 			if !ok {
 				return
 			}
+			// Output already queued goes out before the next line is
+			// handled, so a client that types ahead, such as a script
+			// piped into "ssh -T", reads each command's output before
+			// the next one's, and loses none of it to a quit.
+			s.drain(q)
 			if s.command(line) {
 				// quit: disconnect first, so that by the time the
 				// client reads the goodbye the player has gone home
 				// and last_seen is written.
+				s.drain(q)
 				s.srv.logout(s)
 				s.writeDirect("*** Disconnected ***")
 				return
@@ -198,20 +219,13 @@ func (s *Session) run() {
 	}
 }
 
-// read is the reader goroutine: it turns the connection's bytes into lines
-// (internal/telnet) and passes them to the session goroutine, closing lines
-// at the end of the connection.
+// read is the reader goroutine: it takes lines from the transport and
+// passes them to the session goroutine, closing lines at the end of the
+// connection.
 func (s *Session) read(lines chan<- string) {
 	defer close(lines)
-	r := telnet.NewReader(s.conn, s.writeRaw, func(w, h int) {
-		if w > 0 { // 0 means the client does not know its width (§9.2)
-			s.mu.Lock()
-			s.nawsWidth = w
-			s.mu.Unlock()
-		}
-	})
 	for {
-		l, err := r.ReadLine()
+		l, err := s.t.ReadLine()
 		if err != nil {
 			return
 		}
@@ -228,6 +242,19 @@ func (s *Session) currentPlayer() world.ObjID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.player
+}
+
+// drain writes every delivery waiting in the player's queue, without
+// waiting for more.
+func (s *Session) drain(q *bus.Queue) {
+	for {
+		select {
+		case d := <-q.C:
+			s.deliver(d, q)
+		default:
+			return
+		}
+	}
 }
 
 // deliver writes one delivery from the player's queue.
@@ -383,19 +410,8 @@ const badLogin = "Either that player does not exist, or has a different password
 
 // connect handles "connect <name> <password>".
 func (s *Session) connect(name, pw string) {
-	w := s.srv.opt.Engine.Snapshot().World
-	p := FindPlayer(w, name)
-	acct, ok := w.Account(p)
-	if p == world.Nothing || !ok {
-		s.writeDirect(badLogin)
-		return
-	}
-	good, err := s.srv.opt.Verify(pw, acct.PwHash)
-	if err != nil {
-		s.srv.log.Printf("session %s: checking the password of %v: %v", s.remote, p, err)
-	}
-	if !good {
-		s.srv.log.Printf("session %s: failed connect as %s", s.remote, nameOf(w, p))
+	p, ok := s.srv.Authenticate(name, pw, s.remote)
+	if !ok {
 		s.writeDirect(badLogin)
 		return
 	}

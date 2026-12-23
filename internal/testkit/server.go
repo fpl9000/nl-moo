@@ -8,12 +8,14 @@
 // Package testkit holds what tests across the repository share (plan
 // section 2): for now, a whole server started in-process for tests, and the
 // session-transcript runner of plan M6, which connects simulated players to
-// it and replays a script of what they type and what they should read.
-// Scripted and replaying interpreters join it at M8.
+// it and replays a script of what they type and what they should read,
+// over telnet or, since M6b, over SSH (ssh.go). Scripted and replaying interpreters join it at M8.
 package testkit
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net"
@@ -23,12 +25,15 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/fpl9000/nl-moo/internal/bootstrap"
 	"github.com/fpl9000/nl-moo/internal/bus"
 	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/contract"
 	"github.com/fpl9000/nl-moo/internal/engine"
 	"github.com/fpl9000/nl-moo/internal/session"
+	"github.com/fpl9000/nl-moo/internal/sshserver"
 	"github.com/fpl9000/nl-moo/internal/store"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
@@ -46,13 +51,17 @@ func FakeHash(pw string) (string, error) { return "plain$" + pw, nil }
 func FakeVerify(pw, hash string) (bool, error) { return hash == "plain$"+pw, nil }
 
 // Server is a whole NL-MOO server running in the test's process, over an
-// in-memory SQLite database, listening on a random port of 127.0.0.1.
+// in-memory SQLite database, listening for telnet and for SSH on random
+// ports of 127.0.0.1.
 type Server struct {
-	Addr   string
-	Engine *engine.Engine
-	Store  *RecordingStore
-	Demo   bootstrap.Demo
-	srv    *session.Server
+	Addr     string     // the telnet listener's address
+	SSHAddr  string     // the SSH listener's address
+	HostKey  ssh.Signer // the SSH listener's host key, made for this server
+	Sessions *session.Server
+	Engine   *engine.Engine
+	Store    *RecordingStore
+	Demo     bootstrap.Demo
+	srv      *session.Server
 
 	mu       sync.Mutex
 	nextGen  int // for generated passwords
@@ -68,6 +77,9 @@ type Options struct {
 	NoDemo bool
 	// Now, if set, is the server's clock.
 	Now func() time.Time
+	// SSHTimeout, if set, is the SSH listener's timeout for a handshake,
+	// for asking for a shell and for one write (sshserver.Options).
+	SSHTimeout time.Duration
 }
 
 // StartServer starts a server for the test and stops it when the test ends.
@@ -125,17 +137,44 @@ func StartServer(t testing.TB, opt Options) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Addr, s.srv = ln.Addr().String(), srv
+	s.Addr, s.srv, s.Sessions = ln.Addr().String(), srv, srv
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		srv.Serve(ln)
 	}()
+
+	// The SSH listener, always on in tests, with a host key made in
+	// memory, since a test server has nowhere to keep one.
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.HostKey, err = ssh.NewSignerFromKey(priv); err != nil {
+		t.Fatal(err)
+	}
+	sshSrv, err := sshserver.New(sshserver.Options{Sessions: srv, HostKey: s.HostKey, Timeout: opt.SSHTimeout})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sshLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SSHAddr = sshLn.Addr().String()
+	sshDone := make(chan struct{})
+	go func() {
+		defer close(sshDone)
+		sshSrv.Serve(sshLn)
+	}()
+
 	var once sync.Once
 	s.shutdown = func() {
 		once.Do(func() {
 			srv.Close()
 			<-done
+			sshSrv.Close()
+			<-sshDone
 			eng.Close()
 			sq.Close()
 		})

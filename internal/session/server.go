@@ -6,7 +6,9 @@
 // option) any later version. See the LICENSE file for the full text.
 
 // Package session is the command layer of design §9: the telnet listener,
-// login, the built-in commands, the parser's dispatch of typed lines to
+// the sessions of both listeners (the SSH listener, internal/sshserver,
+// hands its connections here through a Transport), login, the built-in
+// commands, the parser's dispatch of typed lines to
 // methods, and the rendering of events as text for each connected player.
 // It is the only code that knows about terminals (§9.2); everything inward
 // deals in structured events.
@@ -58,7 +60,9 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Server accepts telnet connections and runs a session for each.
+// Server accepts telnet connections and runs a session for each, and runs
+// the sessions of connections that the SSH listener accepts
+// (ServeTransport).
 type Server struct {
 	opt Options
 	log *log.Logger
@@ -133,21 +137,49 @@ func (s *Server) Serve(ln net.Listener) error {
 			}
 			return err
 		}
-		sess := newSession(s, conn)
-		s.mu.Lock()
-		if s.closed {
-			s.mu.Unlock()
+		sess := newSession(s, newTelnetTransport(conn), world.Nothing)
+		if !s.track(sess) {
 			conn.Close()
 			continue
 		}
-		s.conns[sess] = true
-		s.wg.Add(1)
-		s.mu.Unlock()
 		go func() {
 			defer s.wg.Done()
 			sess.run()
 		}()
 	}
+}
+
+// track records a new session as open, so that Close ends it and waits
+// for it. It returns false, recording nothing, once the server is closed;
+// otherwise the caller must call s.wg.Done when the session has finished.
+func (s *Server) track(sess *Session) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.conns[sess] = true
+	s.wg.Add(1)
+	return true
+}
+
+// ServeTransport runs a session over a connection that another listener
+// accepted and whose player it has already authenticated, which is what
+// the SSH listener (internal/sshserver) does after checking a password
+// with Authenticate (§9.2, "SSH login is by password"). The session shows
+// the banner, connects player at once, with every rule of a telnet
+// connect (one session per player, the notices, the missed diagnostics),
+// and then runs exactly as a telnet session does. ServeTransport returns
+// when the session has ended, having closed t; it closes t at once if the
+// server is closed.
+func (s *Server) ServeTransport(t Transport, player world.ObjID) {
+	sess := newSession(s, t, player)
+	if !s.track(sess) {
+		t.Close()
+		return
+	}
+	defer s.wg.Done()
+	sess.run()
 }
 
 // Close stops listening, ends every session as if its player had quit (so

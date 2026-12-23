@@ -12,7 +12,7 @@
 // It has three subcommands, besides printing its version:
 //
 //	nl-moo init <db>                     create a new world database (design §12.1)
-//	nl-moo serve [-config <file>] <db>   serve a world to telnet players (§9, §14.4)
+//	nl-moo serve [-config <file>] <db>   serve a world to telnet and SSH players (§9, §14.4)
 //	nl-moo dump <db>                     print a readable listing of a world's objects
 //
 // Go note: a directory under cmd/ holding a "package main" with a main
@@ -90,7 +90,7 @@ const (
 const usage = `Usage:
   nl-moo [-version]
   nl-moo init <db>                     create a new world database
-  nl-moo serve [-config <file>] <db>   serve a world to telnet players
+  nl-moo serve [-config <file>] <db>   serve a world to telnet and SSH players
   nl-moo dump <db>                     list the objects of a world database
 
 Flags:

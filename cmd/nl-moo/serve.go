@@ -9,8 +9,9 @@ package main
 
 // This file is "nl-moo serve <db>", the subcommand that serves a world:
 // it reads nl-moo.toml (internal/config), opens the database, starts the
-// engine's writer goroutine and the event bus, and listens for telnet
-// players until it is interrupted (Ctrl-C), when it disconnects everyone,
+// engine's writer goroutine and the event bus, and listens for telnet and
+// SSH players (each listener on when its address is set) until it is
+// interrupted (Ctrl-C), when it disconnects everyone,
 // sending each player home, and closes the database cleanly.
 
 import (
@@ -24,10 +25,13 @@ import (
 	"os/signal"
 	"syscall"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/fpl9000/nl-moo/internal/bus"
 	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/engine"
 	"github.com/fpl9000/nl-moo/internal/session"
+	"github.com/fpl9000/nl-moo/internal/sshserver"
 	"github.com/fpl9000/nl-moo/internal/store"
 )
 
@@ -37,7 +41,7 @@ func runServe(args []string, c *console) int {
 	fs.SetOutput(c.stderr)
 	cfgPath := fs.String("config", "", "read the configuration from this `file` instead of nl-moo.toml beside the database")
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), "Usage: nl-moo serve [-config <file>] <db>\n\nServes the world database <db> to telnet players.\n\nFlags:\n")
+		fmt.Fprintf(fs.Output(), "Usage: nl-moo serve [-config <file>] <db>\n\nServes the world database <db> to telnet and SSH players.\n\nFlags:\n")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -67,7 +71,11 @@ func runServe(args []string, c *console) int {
 // serve serves the world at dbPath until ctx is cancelled. ready, if not
 // nil, receives the telnet listener's address once it is listening, which
 // is how tests find the port when the configuration asks for port 0.
-func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, ready func(addr string)) error {
+// listening holds the addresses the server listens on, for a test: each is
+// "" when its listener is off.
+type listening struct{ Telnet, SSH string }
+
+func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, ready func(listening)) error {
 	cfg, err := config.Load(dbPath, cfgPath)
 	if err != nil {
 		return err
@@ -78,11 +86,23 @@ func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, read
 	for _, n := range cfg.Notes {
 		logger.Print(n)
 	}
+
+	// The SSH host key is read, or made and saved, before anything else
+	// starts, so that a key that cannot be read or saved stops the server
+	// at once (§9.2, "The host key is made once").
+	var hostKey ssh.Signer
 	if cfg.SSHListen != "" {
-		logger.Printf("ssh_listen is set to %q, but this build has no SSH listener yet (plan M6b); serving telnet only", cfg.SSHListen)
-	}
-	if cfg.TelnetListen == "" {
-		return errors.New("telnet_listen is empty, and telnet is the only listener this build has")
+		var created bool
+		hostKey, created, err = sshserver.LoadOrCreateHostKey(cfg.SSHHostKey)
+		if err != nil {
+			return err
+		}
+		if created {
+			logger.Printf("made a new SSH host key and saved it in %s", cfg.SSHHostKey)
+		}
+		// Players can check this against what their ssh client shows the
+		// first time it connects.
+		logger.Printf("the SSH host key's fingerprint is %s", ssh.FingerprintSHA256(hostKey.PublicKey()))
 	}
 
 	st, err := store.Open(ctx, dbPath, store.Options{})
@@ -106,25 +126,67 @@ func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, read
 	if err != nil {
 		return err
 	}
-	ln, err := net.Listen("tcp", cfg.TelnetListen)
-	if err != nil {
-		return fmt.Errorf("listening for telnet on %q: %w", cfg.TelnetListen, err)
+
+	// Open both listeners before serving either, so that a port already in
+	// use stops the server before any player has connected.
+	var telnetLn, sshLn net.Listener
+	if cfg.TelnetListen != "" {
+		if telnetLn, err = net.Listen("tcp", cfg.TelnetListen); err != nil {
+			return fmt.Errorf("listening for telnet on %q: %w", cfg.TelnetListen, err)
+		}
 	}
-	logger.Printf("serving %s; telnet players connect to %s", dbPath, ln.Addr())
-	if ready != nil {
-		ready(ln.Addr().String())
+	var sshSrv *sshserver.Server
+	if cfg.SSHListen != "" {
+		if sshLn, err = net.Listen("tcp", cfg.SSHListen); err != nil {
+			if telnetLn != nil {
+				telnetLn.Close()
+			}
+			return fmt.Errorf("listening for SSH on %q: %w", cfg.SSHListen, err)
+		}
+		if sshSrv, err = sshserver.New(sshserver.Options{Sessions: srv, HostKey: hostKey, Log: logger}); err != nil {
+			return err
+		}
 	}
 
-	errc := make(chan error, 1)
-	go func() { errc <- srv.Serve(ln) }()
+	var addrs listening
+	errc := make(chan error, 2)
+	if telnetLn != nil {
+		addrs.Telnet = telnetLn.Addr().String()
+		logger.Printf("serving %s; telnet players connect to %s", dbPath, addrs.Telnet)
+		go func() {
+			if err := srv.Serve(telnetLn); err != nil {
+				errc <- fmt.Errorf("telnet listener: %w", err)
+			}
+		}()
+	}
+	if sshLn != nil {
+		addrs.SSH = sshLn.Addr().String()
+		logger.Printf("serving %s; SSH players connect to %s", dbPath, addrs.SSH)
+		go func() {
+			if err := sshSrv.Serve(sshLn); err != nil {
+				errc <- fmt.Errorf("SSH listener: %w", err)
+			}
+		}()
+	}
+	if ready != nil {
+		ready(addrs)
+	}
+
 	select {
 	case <-ctx.Done():
 		logger.Print("shutting down")
 	case err = <-errc:
 	}
-	srv.Close() // disconnects everyone, sending them home, before the engine closes
+	// The session server goes first: it tells every player, telnet and
+	// SSH alike, that the server is shutting down, and disconnects them,
+	// sending them home, before the engine closes. Then the SSH listener
+	// closes whatever connections had not reached a session.
+	srv.Close()
+	if sshSrv != nil {
+		sshSrv.Close()
+	}
 	if err != nil {
-		return fmt.Errorf("telnet listener: %w", err)
+		return err
 	}
 	logger.Print("stopped")
 	return nil
