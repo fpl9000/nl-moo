@@ -9,7 +9,10 @@
 #
 # Once the checks pass, the "binaries" job builds the 64-bit (amd64)
 # executables for Windows and Linux and keeps them as downloadable artifacts
-# of the run. Two jobs then publish them:
+# of the run. It runs only for pushes (merges to main and pushed tags), never
+# for pull requests: a PR's executables would be thrown away unused, and the
+# test job above already builds and cross-compiles every PR on both systems.
+# Two jobs then publish the executables:
 #
 #   - "latest" runs on every push to main (every merged pull request). It
 #     moves a tag named "latest" to the pushed commit and refreshes a GitHub
@@ -22,6 +25,14 @@
 #     starts with "v", "m" or "M" (a release such as v0.1.0, or a milestone
 #     such as m5 or Milestone-M5). It attaches the executables to a GitHub
 #     release named after the tag.
+#
+# TEMPORARY PAUSE (milestone M7): while M7 lands as a series of pull
+# requests, the "binaries" job runs only for pushed tags, so merges to main
+# build no executables and leave the "latest" pre-release where it is (the
+# "latest" job needs "binaries" and is skipped with it). The pause is the
+# one "if:" line on the "binaries" job, marked "M7 pause". M7's last pull
+# request puts back the permanent condition written in the comment beside
+# it, and removes this paragraph.
 
 name: CI
 
@@ -136,6 +147,12 @@ jobs:
   # the Windows test job just tested.
   binaries:
     needs: test # build nothing from a commit whose checks failed
+    # M7 pause: only pushed tags build executables until M7's last PR, which
+    # restores the permanent condition:
+    #   if: github.event_name == 'push'
+    # That is, pushes to main and pushed tags (the only pushes that start a
+    # run), and never a pull request. See the note at the top of this file.
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     env:
       CGO_ENABLED: "0"
@@ -257,7 +274,8 @@ jobs:
 
   # Keep a rolling "latest" pre-release up to date with main. This runs only
   # for a push to main, which is what merging a pull request does; pull
-  # request runs and tag pushes skip it. Like "release", it needs write
+  # request runs and tag pushes skip it. (While the M7 pause described at the
+  # top is in place, it is skipped on main too, because "binaries" is.) Like "release", it needs write
   # access to create the tag and the release.
   latest:
     needs: binaries
