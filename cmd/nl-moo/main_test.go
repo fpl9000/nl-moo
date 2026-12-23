@@ -64,10 +64,10 @@ func TestRun(t *testing.T) {
 			wantStdout: runtime.Version(),
 		},
 		{
-			name:       "no flags reports the skeleton on stderr",
+			name:       "no flags prints the usage on stderr",
 			args:       nil,
 			wantStatus: 0,
-			wantStderr: "not implemented yet",
+			wantStderr: "nl-moo serve [-config <file>] <db>",
 		},
 		{
 			name:       "help is not an error",
@@ -83,9 +83,15 @@ func TestRun(t *testing.T) {
 		},
 		{
 			name:       "unknown command is a usage error",
+			args:       []string{"frobnicate"},
+			wantStatus: 2,
+			wantStderr: `unknown command "frobnicate"`,
+		},
+		{
+			name:       "serve needs a database path",
 			args:       []string{"serve"},
 			wantStatus: 2,
-			wantStderr: `unknown command "serve"`,
+			wantStderr: "want one database path, got 0 arguments",
 		},
 		{
 			name:       "init needs a database path",
@@ -103,7 +109,7 @@ func TestRun(t *testing.T) {
 			name:       "subcommand help is not an error",
 			args:       []string{"init", "-h"},
 			wantStatus: 0,
-			wantStderr: "Usage: nl-moo init <db>",
+			wantStderr: "Usage: nl-moo init [flags] <db>",
 		},
 	}
 

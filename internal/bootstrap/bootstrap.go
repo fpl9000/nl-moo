@@ -130,7 +130,7 @@ type valueDesc struct {
 var flagByName = map[string]world.ObjFlags{
 	"player": world.FlagPlayer, "room": world.FlagRoom, "exit": world.FlagExit,
 	"wizard": world.FlagWizard, "fertile": world.FlagFertile, "frozen": world.FlagFrozen,
-	"vehicle": world.FlagVehicle,
+	"vehicle": world.FlagVehicle, "programmer": world.FlagProgrammer,
 }
 
 // Build returns the bootstrap world. pwHash is the argon2id hash of #2's

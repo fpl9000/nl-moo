@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"time"
@@ -34,7 +35,11 @@ import (
 // Only the password's argon2id hash is stored, and the password itself is
 // never logged or written anywhere else.
 func runInit(args []string, c *console) int {
-	path, status, ok := dbArg("init", "Creates a new world database at <db>, which must not exist yet, and sets the password of Wizard (#2).", args, c)
+	demo := false
+	path, status, ok := dbArgWith("init", "Creates a new world database at <db>, which must not exist yet, and sets the password of Wizard (#2).", args, c,
+		func(fs *flag.FlagSet) {
+			fs.BoolVar(&demo, "demo", false, "add a second room, exits between the two, a lamp and a chest, to try the world before the building commands exist")
+		})
 	if !ok {
 		return status
 	}
@@ -56,7 +61,7 @@ func runInit(args []string, c *console) int {
 		return exitFail
 	}
 
-	if err := createWorld(path, hash); err != nil {
+	if err := createWorld(path, hash, demo); err != nil {
 		fmt.Fprintf(c.stderr, "nl-moo init: %v; no world was created\n", err)
 		return exitFail
 	}
@@ -99,16 +104,22 @@ func firstPassword(c *console) (pw string, generated bool, err error) {
 	return string(first), false, nil
 }
 
-// createWorld builds the bootstrap world and writes it to a new database at
-// path in one commit. If the commit fails, it removes the database.
-func createWorld(path, hash string) error {
+// createWorld builds the bootstrap world, with the demo objects when demo
+// is set, and writes it to a new database at path in one commit. If the
+// commit fails, it removes the database.
+func createWorld(path, hash string, demo bool) error {
 	ctx := context.Background()
 	// #2's quota is the default_quota of §12.5, though as a wizard it has
-	// none in practice (§4.4). nl-moo.toml, which could change the default,
-	// is read by the server from M5 on.
+	// none in practice (§4.4). nl-moo.toml, which could change the default
+	// for new players, is read by the server, not by init.
 	w, err := bootstrap.Build(hash, contract.DefaultQuota)
 	if err != nil {
 		return err
+	}
+	if demo {
+		if _, err := bootstrap.AddDemo(w); err != nil {
+			return err
+		}
 	}
 	s, err := store.Create(ctx, path)
 	if err != nil {

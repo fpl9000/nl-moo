@@ -77,6 +77,13 @@ type Request struct {
 	// matched (§9.1). Only then does a method whose contract sets RunsAs:
 	// player act as that player, Caller (§4.4).
 	Typed bool
+	// Definer, when not zero or Nothing, is the object on This's parent
+	// chain (This itself included) that defines the method the parser
+	// chose. A typed command needs it because the parser picks a method by
+	// its name or alias and its signature (§9.1, step 5), and a nearer
+	// method of the same name with a signature that does not fit must not
+	// be run in its place. Zero means the nearest method named Method.
+	Definer world.ObjID
 	// Rand supplies the server's random draws (§7.6), uniform in [0, 1).
 	// It is one of the plan's determinism seams; nil makes a rule that
 	// asks for draws an evaluation error.
@@ -184,10 +191,30 @@ type Result struct {
 	Failure *Failure
 }
 
+// lookupRoot finds the method an invocation starts with: the one named
+// req.Method on req.Definer when the parser chose it there, which must be
+// req.This or one of its ancestors, and otherwise the nearest one named
+// req.Method on req.This's parent chain.
+func lookupRoot(req Request) (world.Method, world.ObjID, error) {
+	if req.Definer == 0 || req.Definer == world.Nothing || req.Definer == req.This {
+		return req.World.LookupMethod(req.This, req.Method)
+	}
+	anc, err := req.World.Ancestors(req.This)
+	if err != nil {
+		return world.Method{}, world.Nothing, err
+	}
+	for _, a := range anc {
+		if a == req.Definer {
+			return req.World.LookupMethod(a, req.Method)
+		}
+	}
+	return world.Method{}, world.Nothing, fmt.Errorf("%v is not an ancestor of %v", req.Definer, req.This)
+}
+
 // Invoke runs one invocation's call tree against req.World.
 func Invoke(req Request) *Result {
 	t := &tree{req: req, rules: map[string]*Rule{}, acceptSegs: map[int][]Segment{}}
-	m, def, err := req.World.LookupMethod(req.This, req.Method)
+	m, def, err := lookupRoot(req)
 	if err != nil {
 		return t.result(execOut{status: stFail}, &Failure{Exec: -1, This: req.This, Method: req.Method,
 			Owner: ownerOf(req.World, req.This), Verdict: string(contract.RejectedPerms),
@@ -1182,6 +1209,32 @@ func RenderFizzle(w *world.World, this, player world.ObjID) string {
 	text, err := e.render(t, player)
 	if err != nil || strings.TrimSpace(text) == "" {
 		return fizzleFallback
+	}
+	return text
+}
+
+// RenderNotice renders one of the engine's own fixed templates (§10, item
+// 4, "Engine notices"), such as "{you(this)} {conj(this, 'have')}
+// connected.", for reader, with this and caller both bound to subject. A
+// reader of Nothing gets the text that everyone but the readers of
+// personal texts reads. It uses the renderer and text properties that
+// rules use, with the subject's own read rights, and gives "" if the
+// template cannot be rendered, which only a bug in a fixed template could
+// cause.
+func RenderNotice(w *world.World, src string, subject, reader world.ObjID) string {
+	who := subject
+	if o, ok := w.Object(subject); ok && !o.Flags.Has(world.FlagPlayer) {
+		who = o.Owner
+	}
+	e := &env{w: w, who: who, m: &meter{},
+		b: &binding{this: subject, caller: subject, dobj: world.Nothing, iobj: world.Nothing, args: map[string]any{}}}
+	t, err := ParseTemplate(src)
+	if err != nil {
+		return ""
+	}
+	text, err := e.render(t, reader)
+	if err != nil {
+		return ""
 	}
 	return text
 }

@@ -108,7 +108,7 @@ func (f *fixture) start(t testing.TB, st store.Store) {
 		Store:           st,
 		Clock:           clock(),
 		CheckInvariants: true,
-		Publish:         func(ev []world.Event) { f.events = append(f.events, slices.Clone(ev)) },
+		Publish:         func(ev []world.Event, _ *world.World) { f.events = append(f.events, slices.Clone(ev)) },
 	})
 	must(t, err)
 	t.Cleanup(e.Close)

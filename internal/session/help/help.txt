@@ -1,0 +1,198 @@
+This file is the help text compiled into the server (design section 9.3,
+"Built-ins without @"). Each topic starts with a line "== name alias ... =="
+naming it and any other words that reach it; "index" is what "help" alone
+shows. Builders cannot add topics in this version. Everything above the
+first topic line is this comment and is never shown.
+
+== index ==
+Help topics. Type "help <topic>" to read one.
+
+Getting around:   look, examine, go, inventory, help, who, quit
+Things:           take, drop, give, put, remove, open, close, lock, unlock
+Talking:          say, emote, whisper, page
+Your connection:  connect, create, @option, @password
+Wizards:          @make-player, @wizard, @unwizard, @programmer,
+                  @unprogrammer, @newpassword
+Writing methods:  programming
+
+Most commands are methods on the objects you can see, so an object can
+answer to commands of its own; examine it to learn more about it.
+
+== connect ==
+connect <name> <password>
+
+Connects you as the player <name>. If you are already connected somewhere
+else, this connection takes over from that one.
+
+== create ==
+create <name> <password>
+
+Makes a new player and connects you as it, when the server allows players
+to create themselves. A name is one word of 2 to 20 letters, digits, - and
+_, not starting with a digit.
+
+== quit @quit ==
+quit
+
+Disconnects you. You are sent home, and the room is told you have gone.
+
+== help ==
+help
+help <topic>
+
+Shows the list of topics, or one topic.
+
+== who ==
+who
+
+Lists the players who are connected, how long each has been connected,
+and how long since each typed anything.
+
+== page ==
+page <player> <message>
+
+Sends a message to a player who is connected, wherever they are. Nobody
+else sees it.
+
+== look l ==
+look
+look <thing>
+
+Shows the room you are in and what is in it, or describes one thing.
+
+== examine exam ==
+examine <thing>
+
+Shows a thing's name and description.
+
+== inventory i inv ==
+inventory
+
+Lists what you are carrying.
+
+== go exits north south east west up down n s e w u d ==
+go <exit>
+<exit>
+
+Walks through an exit. Typing the name of an exit, such as "north" or "n",
+is the same as typing "go north".
+
+== take get grab pick ==
+take <thing>
+take <thing> from <container>
+
+Picks a thing up, or takes it out of an open container. "get" and "grab"
+work too.
+
+== drop ==
+drop <thing>
+
+Puts down something you are carrying.
+
+== give hand ==
+give <thing> to <player>
+
+Hands something you are carrying to another player in the room.
+
+== put ==
+put <thing> in <container>
+
+Puts something you are carrying into an open container.
+
+== remove ==
+remove <thing> from <container>
+take <thing> out of <container>
+
+Takes a thing out of an open container that you are carrying or that is in
+the room.
+
+== open close ==
+open <container>
+close <container>
+
+Opens or closes a container. A locked container must be unlocked first.
+
+== lock unlock key ==
+lock <container>
+unlock <container>
+
+Locks or unlocks a closed container. If the container has a key, you need
+to be carrying it; if it has none, only its owner may lock and unlock it.
+
+== say " ==
+say <words>
+"<words>
+
+Says something to everyone in the room. A line starting with " is a say.
+
+== emote : ==
+emote <action>
+:<action>
+
+Shows an action to everyone in the room: ":waves" shows "Fran waves".
+
+== whisper ==
+whisper <words> to <player>
+
+Says something that only one player in the room hears.
+
+== @option option width colour color ==
+@option
+@option width=<columns>
+@option colour=on
+@option colour=off
+
+Shows or changes the settings of this connection. Lines are wrapped at the
+width, which is your window's width if your program reports it, and 80
+columns otherwise. Colour is not used yet. Settings last until you
+disconnect.
+
+== @password password ==
+@password <old password> <new password>
+
+Changes your password. A password is one word, without spaces.
+
+== @make-player make-player ==
+@make-player <name> [<password>]
+
+(Wizards only.) Makes a new player in the first room. Without a password,
+the server makes up one and shows it to you once.
+
+== @wizard @unwizard wizard unwizard ==
+@wizard <player>
+@unwizard <player>
+
+(Wizards only.) Makes a player a wizard, or no longer a wizard. Wizards may
+do anything; every change is recorded.
+
+== @programmer @unprogrammer programmer unprogrammer ==
+@programmer <player>
+@unprogrammer <player>
+
+(Wizards only.) Lets a player write methods, or stops them. Anyone may
+build; only programmers and wizards may program.
+
+== @newpassword newpassword ==
+@newpassword <player> <new password>
+
+(Wizards only.) Sets another player's password.
+
+== programming ==
+How to write a method that behaves. Natural-language methods fail in
+characteristic ways, and three rules prevent most of it:
+
+1. Name state explicitly. Write "if this.lit is true", never "if the lamp
+   is lit". The interpreter binds to real properties, and prose that
+   implies state without naming it invites invention.
+
+2. Cover every branch. An unstated else-branch is an invitation to
+   improvise one. Say what happens when the lamp is cold.
+
+3. Keep the contract as tight as the behavior. The contract is at once
+   your security boundary, your blast radius when the model misreads you,
+   and your documentation. A contract that permits less is a method that
+   fails more legibly.
+
+And a fourth, once you have been bitten: if it never decides anything,
+mechanize it. Prose that is pure state logic is slower, costlier and less
+reliable than the same thing written as a rule.

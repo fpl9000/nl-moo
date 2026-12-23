@@ -483,13 +483,11 @@ func (e *env) listArg(fn string, n node) ([]any, error) {
 	return l, e.charge(len(l))
 }
 
-// flagNames maps the names has_flag() accepts to flags (§4.5). "programmer"
-// is accepted now and reports false until M6 adds the Programmer flag (plan
-// M6; M1 rework item R7).
+// flagNames maps the names has_flag() accepts to flags (§4.5).
 var flagNames = map[string]world.ObjFlags{
 	"player": world.FlagPlayer, "room": world.FlagRoom, "exit": world.FlagExit,
 	"wizard": world.FlagWizard, "fertile": world.FlagFertile, "frozen": world.FlagFrozen,
-	"vehicle": world.FlagVehicle, "programmer": 0,
+	"vehicle": world.FlagVehicle, "programmer": world.FlagProgrammer,
 }
 
 func (e *env) flagArg(fn string, n node) (world.ObjFlags, error) {

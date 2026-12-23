@@ -42,9 +42,11 @@ type Config struct {
 	Clock func() time.Time
 	// Publish, if set, is called on the writer goroutine after each commit
 	// with the committed events, their sequence numbers set, in order. It
-	// is how the event bus (M6) learns of events. It must not block or
+	// is how the event bus (M6) learns of events. after is the world the
+	// commit published, which the bus reads to find who is in each room
+	// (§10, "Scoping"); it must not be changed. Publish must not block or
 	// call back into the engine, because the writer waits for it.
-	Publish func(events []world.Event)
+	Publish func(events []world.Event, after *world.World)
 	// CheckInvariants makes the writer run World.CheckInvariants over
 	// every new world before committing it, and refuse the commit with
 	// ErrInvariant if it fails. The mutators already enforce the
@@ -274,7 +276,7 @@ func (e *Engine) commit(base *Snapshot, next *world.World, ch Change) (*Result, 
 	snap := &Snapshot{World: next, Version: v, stamps: base.stamps.advance(base.World, next, &tx, v)}
 	e.cur.Store(snap)
 	if e.cfg.Publish != nil && len(tx.Events) > 0 {
-		e.cfg.Publish(tx.Events)
+		e.cfg.Publish(tx.Events, next)
 	}
 	return &Result{Tx: &tx, Snapshot: snap}, nil
 }

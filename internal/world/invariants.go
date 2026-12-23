@@ -214,6 +214,9 @@ func (w *World) CheckInvariants() error {
 		if o.Flags.Has(FlagWizard) && !o.Flags.Has(FlagPlayer) {
 			bad("%w: %v is a wizard but not a player", ErrBadFlags, id)
 		}
+		if o.Flags.Has(FlagProgrammer) && !o.Flags.Has(FlagPlayer) {
+			bad("%w: %v is a programmer but not a player", ErrBadFlags, id)
+		}
 		if _, err := w.livePlayer(o.Owner); err != nil {
 			bad("owner of %v: %w", id, err)
 		}
