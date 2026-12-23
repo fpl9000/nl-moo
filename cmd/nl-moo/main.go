@@ -9,11 +9,14 @@
 // behavior is written in natural language and interpreted by an LLM, while all
 // state changes are validated and committed by deterministic Go code.
 //
-// It has three subcommands, besides printing its version:
+// It has these subcommands, besides printing its version:
 //
 //	nl-moo init <db>                     create a new world database (design §12.1)
 //	nl-moo serve [-config <file>] <db>   serve a world to telnet and SSH players (§9, §14.4)
 //	nl-moo dump <db>                     print a readable listing of a world's objects
+//	nl-moo interp-smoke [-config <file>] <db>
+//	                                     send one fixed prompt through each care level's
+//	                                     model and record executions rows (plan M8)
 //
 // Go note: a directory under cmd/ holding a "package main" with a main
 // function is the conventional layout for a Go executable. "go build
@@ -92,6 +95,8 @@ const usage = `Usage:
   nl-moo init <db>                     create a new world database
   nl-moo serve [-config <file>] <db>   serve a world to telnet and SSH players
   nl-moo dump <db>                     list the objects of a world database
+  nl-moo interp-smoke [-config <file>] <db>
+                                       send one fixed prompt to each care level's model (uses the API)
 
 Flags:
 `
@@ -144,6 +149,8 @@ func run(args []string, c *console) int {
 		return runServe(rest, c)
 	case "dump":
 		return runDump(rest, c)
+	case "interp-smoke":
+		return runInterpSmoke(rest, c)
 	default:
 		fmt.Fprintf(c.stderr, "nl-moo: unknown command %q\n", cmd)
 		fs.Usage()

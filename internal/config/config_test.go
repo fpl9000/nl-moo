@@ -33,7 +33,7 @@ func TestMisspelledKeyStopsStartup(t *testing.T) {
 		t.Fatalf("err = %v, want one naming hook_depth_limt", err)
 	}
 	// A table of unknown keys is named too.
-	if _, err := Parse("[models]\nroutine = \"x\"\n"); err == nil || !strings.Contains(err.Error(), "models") {
+	if _, err := Parse("[retention]\ndays = 30\n"); err == nil || !strings.Contains(err.Error(), "retention") {
 		t.Errorf("unknown table: err = %v", err)
 	}
 }
@@ -111,5 +111,49 @@ func TestBadValues(t *testing.T) {
 	c, err := Parse("default_quota = 5\nparser_stage2 = false\n")
 	if err != nil || c.DefaultQuota != 5 || c.ParserStage2 || c.HookDepthLimit != 4 {
 		t.Errorf("%+v %v", c, err)
+	}
+}
+
+// The care-level model map (§7.5, §14.4) and the queue's concurrency limit
+// (§15.4), added at M8.
+func TestModelsAndConcurrency(t *testing.T) {
+	c, err := Parse("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Models.Routine != DefaultRoutineModel || c.Models.Normal != DefaultNormalModel || c.Models.High != DefaultHighModel {
+		t.Errorf("default models %+v", c.Models)
+	}
+	if c.MaxConcurrentInferences != 4 {
+		t.Errorf("max_concurrent_inferences = %d", c.MaxConcurrentInferences)
+	}
+
+	// A table that names one level keeps the others' defaults.
+	c, err = Parse("max_concurrent_inferences = 2\n[models]\nhigh = \"claude-fable-5-2\"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Models.High != "claude-fable-5-2" || c.Models.Normal != DefaultNormalModel || c.MaxConcurrentInferences != 2 {
+		t.Errorf("%+v", c)
+	}
+	if m, ok := c.Models.For("high"); !ok || m != "claude-fable-5-2" {
+		t.Errorf("For(high) = %q, %v", m, ok)
+	}
+	if _, ok := c.Models.For("urgent"); ok {
+		t.Error("For accepted an unknown care level")
+	}
+
+	// A misspelled level inside the table is an unknown key like any other.
+	if _, err := Parse("[models]\nhihg = \"x\"\n"); err == nil || !strings.Contains(err.Error(), "models.hihg") {
+		t.Errorf("misspelled level: %v", err)
+	}
+	for _, text := range []string{
+		"max_concurrent_inferences = 0\n",
+		"[models]\nnormal = \"\"\n",
+		"[models]\nnormal = \" claude-sonnet-5-6\"\n",
+	} {
+		if _, err := Parse(text); err == nil {
+			t.Errorf("%q parsed", text)
+		}
 	}
 }

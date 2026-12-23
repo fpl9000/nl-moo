@@ -1,6 +1,6 @@
 # NL-MOO implementation and test plan
 
-Nov 17, 2026 · **Last updated:** 2026-12-23 · M0 to M7 and M6b are merged; M8 is next.
+Nov 17, 2026 · **Last updated:** 2026-12-23 · M0 to M8 and M6b are merged; M9 is next.
 
 This plan proposes how to build the NL-MOO server described in `llm-moo-design-v2.md` (in `fpl9000/ai-docs`, `main` branch; this plan tracks the version last updated 2026-12-22) in small, independently testable increments. Section references such as §7.4 point into that design document so each milestone can be cross-checked against it. The superseded v1 design (`llm-moo-design.md`, distributed inference over MCP) was not used except to understand what v2 deliberately removed.
 
@@ -754,7 +754,7 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 is a strict chain. M6b needs
 **Testing the LLM-dependent parts deterministically.** Three layers:
 
 1. **Scripted interpreter.** Each unit test states the exact effects document the "model" returns. This is how every validator and orchestrator path, including the pathological ones, is exercised: a real model will rarely produce the malformed or hostile documents the tests most need.
-2. **Recorded cassettes.** For integration and transcript tests, the replaying interpreter looks up each sealed prompt by a SHA-256 hash of its tier plus its exact bytes and returns the response recorded earlier from the real model. Running with `NLMOO_RECORD=1` and an API key re-records them. If `prompt.go` changes, the hashes change, the cassette misses, and the test fails with a "re-record" message. That is intentional, because a prompt change is a behavior change and deserves a fresh look; the alternative of keying cassettes by test scenario survives preamble edits but can hide them. Which to prefer is question C3.
+2. **Recorded cassettes.** For integration and transcript tests, the replaying interpreter looks up each sealed prompt by a SHA-256 hash of its tier plus its exact bytes and returns the response recorded earlier from the real model. Running with `NLMOO_RECORD=1` and an API key re-records them. If `prompt.go` changes, the hashes change, the cassette misses, and the test fails with a "re-record" message. That is intentional, because a prompt change is a behavior change and deserves a fresh look; the alternative of keying cassettes by test scenario survives preamble edits but can hide them. Which to prefer was question C3, decided Dec 23, 2026 for the prompt hash.
 3. **Live smoke tests.** Behind a Go build tag, so `go test -tags live ./...` runs them and an ordinary `go test` never does. They make a handful of real calls with a hard token cap and are run by hand, never in CI.
 
 **Everything else** uses ordinary unit tests, table-driven tests, fuzzing for the parser and validator, golden files for prompts and rendered output, `-race` everywhere, and the multi-player session transcripts introduced at M6.
@@ -812,7 +812,7 @@ Each item has a suggested default, so none of them blocks M0-M4. Where an item h
 
 - **C1. Interim `@program/raw`** (M7), so NL methods can be tested five milestones before the Programmer exists. Approved.
 - **C2. The read model** (M4). **Decided (Dec 22, 2026):** the copy-on-write fork. For each commit the writer forks the published world, applies the change to the fork, commits it through the store, and publishes the fork through `atomic.Pointer`, so readers take snapshots without a lock. Each commit copies the table of object pointers, not the objects; full structural sharing as in §14.3 is not built, and M15 replaces this only if profiling asks. Design §14.3 notes the simplification. The plan first proposed a read lock or copies from the writer, with §14.3's model deferred to M15.
-- **C3. Cassette keying** by prompt hash (strict, my preference) or by scenario name (more forgiving).
+- **C3. Cassette keying.** **Decided (Dec 23, 2026):** by prompt hash (strict), Fran's choice, so any change to a prompt fails its tests until they are re-recorded. The alternative was keying by scenario name, which survives preamble edits but can hide them. Built in M8 (`internal/testkit/cassette.go`).
 - **C4. Structured output instead of fenced-JSON extraction.** §7.4 step 1 extracts JSON if the model wraps it in prose. The Anthropic API can instead constrain the response to a JSON schema (structured output or a forced tool call), which should remove most parse failures. I suggest using that, while keeping the strict parser because the validator must never trust its input.
 
 ### Deliberately out of scope for the first release
@@ -849,4 +849,4 @@ Any of these appearing in a milestone PR should be treated as scope creep and ca
 
 ## 7. Suggested next step
 
-A1, A2, A3, C1 and C2 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved), M0 to M7 and M6b are merged, and every B item is decided in the design. M4 built the engine on the copy-on-write read model that Fran chose for C2 on Dec 22, 2026, M5 added mechanical methods and the core prototypes, M6 the first playable world over telnet, M6b the SSH listener, M7 the building commands, and M8 (the interpreter package and offline test doubles) is next. Still open: C3 (cassette keying, M8) and C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.
+A1, A2, A3, C1, C2 and C3 are settled (public `fpl9000/nl-moo`, AGPLv3, binary `nl-moo`, Windows first and portable to Linux, the API key in an environment variable that `nl-moo.toml` names, `@program/raw` approved, cassettes keyed by prompt hash), M0 to M8 and M6b are merged, and every B item is decided in the design. M4 built the engine on the copy-on-write read model that Fran chose for C2 on Dec 22, 2026, M5 added mechanical methods and the core prototypes, M6 the first playable world over telnet, M6b the SSH listener, M7 the building commands, and M8 the interpreter package and its offline test doubles. M9 (the first NL method, end to end) is next. Still open: C4 (structured output, M9). The choices each milestone made where the design left room, and what each hands to later milestones, are listed under that milestone in `docs/decisions.md`.

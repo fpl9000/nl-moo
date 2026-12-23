@@ -9,7 +9,10 @@
 // section 2): for now, a whole server started in-process for tests, and the
 // session-transcript runner of plan M6, which connects simulated players to
 // it and replays a script of what they type and what they should read,
-// over telnet or, since M6b, over SSH (ssh.go). Scripted and replaying interpreters join it at M8.
+// over telnet or, since M6b, over SSH (ssh.go). Since M8 it also holds the
+// interpreter test doubles of plan section 4: the scripted interpreter and a
+// fake clock (interp.go), and the replaying interpreter with its cassettes
+// (cassette.go).
 package testkit
 
 import (

@@ -1,0 +1,19 @@
+{
+  "note": "Model responses recorded for NL-MOO tests (internal/testkit/cassette.go). Each is filed under the SHA-256 of its tier and prompt; the prompt is copied here for reading only. Re-record with NLMOO_RECORD=1 and ANTHROPIC_API_KEY set.",
+  "entries": [
+    {
+      "key": "20ba3565e6ed2f13ef3045cd44033106c07a2d1ec2ca28fa271216e71b6bd1f0",
+      "tier": "normal",
+      "prompt": "[system]\nYou interpret the rules of devices.\n[user]\nMethod: rub. When rubbed, the lamp glows.\n\ncaller: #88 \"Fran\"\n",
+      "model": "scripted-model",
+      "stop_reason": "end_turn",
+      "text": "{\"result\":\"ok\"}",
+      "usage": {
+        "input_tokens": 10,
+        "cache_read_tokens": 200,
+        "cache_write_tokens": 0,
+        "output_tokens": 7
+      }
+    }
+  ]
+}

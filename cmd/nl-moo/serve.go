@@ -30,6 +30,7 @@ import (
 	"github.com/fpl9000/nl-moo/internal/bus"
 	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/engine"
+	"github.com/fpl9000/nl-moo/internal/interp"
 	"github.com/fpl9000/nl-moo/internal/session"
 	"github.com/fpl9000/nl-moo/internal/sshserver"
 	"github.com/fpl9000/nl-moo/internal/store"
@@ -84,6 +85,17 @@ func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, read
 		logger.Printf("read the configuration from %s", cfg.Path)
 	}
 	for _, n := range cfg.Notes {
+		logger.Print(n)
+	}
+
+	// The interpreter (plan M8): the API key is read once, here, from the
+	// variable api_key_env names, and without one the world runs
+	// mechanical_only (§14.4; plan A3). The log says which, and which
+	// model serves each care level. Nothing calls the interpreter yet: M9's
+	// orchestrator is the first user, and until then a command that reaches
+	// a natural-language method shows the object's fizzle_msg.
+	inference := interp.Open(cfg.Config, os.Getenv)
+	for _, n := range inference.Notes {
 		logger.Print(n)
 	}
 
