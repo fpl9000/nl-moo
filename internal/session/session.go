@@ -59,6 +59,11 @@ type Session struct {
 	// 4). Only the session goroutine touches it.
 	pending *parser.Pending
 
+	// collecting, when set, takes the lines typed after a command that
+	// reads more than one line, such as @program/raw (program.go). Like
+	// pending, only the session loop's goroutine uses it.
+	collecting *collector
+
 	done      chan struct{} // closed by close
 	closeOnce sync.Once
 }
@@ -284,6 +289,9 @@ func (s *Session) touch() {
 // the player quits.
 func (s *Session) command(line string) bool {
 	s.touch()
+	if s.collect(line) {
+		return false
+	}
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return false

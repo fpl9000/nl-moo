@@ -11,9 +11,13 @@ Getting around:   look, examine, go, inventory, help, who, quit
 Things:           take, drop, give, put, remove, open, close, lock, unlock
 Talking:          say, emote, whisper, page
 Your connection:  connect, create, @option, @password
+Building:         building, @create, @describe, @set, @pronouns, @dig,
+                  @chparent, @perms, @recycle, @rmprop, @quota
+Reading:          @show, @methods, @props
 Wizards:          @make-player, @wizard, @unwizard, @programmer,
-                  @unprogrammer, @newpassword
-Writing methods:  programming
+                  @unprogrammer, @newpassword, @chown, @freeze,
+                  @unfreeze, @program/raw
+Writing methods:  programming, @rmmethod
 
 Most commands are methods on the objects you can see, so an object can answer to commands of its own; examine it to learn more about it.
 
@@ -160,6 +164,110 @@ Changes your password. A password is one word, without spaces.
 @newpassword <player> <new password>
 
 (Wizards only.) Sets another player's password.
+
+== building build ==
+How to build. Anyone may build; only programmers may write methods.
+
+1. Make a room with @dig Kitchen. It starts nowhere, so a wizard, or the owner of a room you can reach, links it with @dig east,e to #<number> while standing in their room.
+2. In a room you own, @dig north,n|south,s to Pantry makes another room and the exits both ways; @dig north,n to #<number> links a room you already have.
+3. @create $container named oak chest makes a thing in your hands, from any fertile parent, such as $thing or $container.
+4. @describe chest as A heavy oak chest. and @set chest.weight to 40 give it a description and properties.
+5. @show, @methods and @props read what you and others built.
+
+Every object you make uses one unit of your quota; @quota shows yours, and @recycle gives a unit back.
+
+== @create create-object ==
+@create <parent> named <name>
+
+Makes a new object, a child of the parent, and puts it in your hands. The parent may be anything fertile, anything you own, or a $name such as $thing or $container. It uses one unit of your quota.
+
+== @describe describe ==
+@describe <object> as <text>
+
+Sets an object's description to the text, exactly as you type it. You may describe what you own.
+
+== @set set ==
+@set <object>.<property> to <value>
+
+Sets a property to a JSON value, adding it if the object does not have it: @set chest.weight to 40, @set me.title to "the Wanderer", @set box.songs to ["Ripple", "Box of Rain"]. Text needs double quotes. Only an object's owner may add a property to it.
+
+== @pronouns pronouns ==
+@pronouns <set>
+
+Sets your pronouns, from he/him, she/her, they/them, it/its or e/em, or from five forms such as xe/xem/xyr/xyrs/xemself.
+
+== @dig dig ==
+@dig <room name>
+@dig <exit>[|<return exit>] to <room>
+
+Makes a room, nowhere until an exit leads to it; or an exit from the room you are in, and perhaps one back, to a room. Write each exit as its name and aliases, joined by commas: @dig north,n|south,s to Kitchen. The room is a number such as #30, or a name, which makes a new room. You must own each room that gets an exit, and have quota for everything @dig makes.
+
+== @chparent chparent ==
+@chparent <object> to <parent>
+
+Gives an object you own a new parent, which must be fertile or yours. Its own values of properties it no longer inherits are removed, and the reply names them.
+
+== @perms perms ==
+@perms <object>.<name> [property|method] <bits>
+@perms <object> f
+@perms <object> -
+
+Sets a property's bits (r, w, c) or a method's (r, x), or - for none, on the object itself. A method's r bit lets others read its body; x lets others' code call it. "f" makes an object fertile, so that anyone may make children of it, and "-" makes it not fertile.
+
+== @recycle recycle ==
+@recycle <object>
+
+Destroys an object you own, at once. Its children get its parent, players inside go home, and everything else inside goes nowhere; the reply names each by number. It gives back a unit of quota.
+
+== @rmprop rmprop ==
+@rmprop <object>.<property>
+
+Removes a property defined on an object you own, and every descendant's own value for it. There is no undo.
+
+== @rmmethod rmmethod ==
+@rmmethod <object>.<method>
+
+(Programmers and wizards.) Removes a method defined on an object you own. If a parent has a method of the same name, that one answers from now on. There is no undo.
+
+== @quota quota ==
+@quota
+@quota <player>
+@quota <player> is <number>
+
+Shows your quota, the most objects you may own, and how many you own. Wizards may show and set other players' quotas.
+
+== @show show ==
+@show <object>
+@show <object>.<name>
+
+Shows an object, or a property or method found on it. A property's value is shown when you may read it, and a method's body when its r bit is set or it is yours.
+
+== @methods methods ==
+@methods <object>
+
+Lists the methods defined on an object, with their aliases, kind, owner, bits and signature.
+
+== @props props properties ==
+@props <object>
+
+Lists the properties defined on an object, with their owner, bits, schema, and value when you may read it.
+
+== @chown chown ==
+@chown <object> to <player>
+@chown <object>.<name> [property|method] to <player>
+
+(Wizards only.) Gives an object, property or method a new owner. An object's properties and methods keep their owners.
+
+== @freeze @unfreeze freeze unfreeze ==
+@freeze <object>
+@unfreeze <object>
+
+(Wizards only.) Freezes an object, so that only wizards may change, remove or recycle its methods and properties, or unfreezes it.
+
+== @program/raw program/raw ==
+@program/raw <object>.<method>
+
+(Wizards only.) Saves a method from its columns, typed as one JSON object on the lines that follow, ended by a line holding only a period: aliases, signature, perms, body, rule, rule_from, contract, care, reads and budget. A key left out keeps its current value, or takes the default. @abort abandons it.
 
 == programming ==
 How to write a method that behaves. Natural-language methods fail in characteristic ways, and three rules prevent most of it:

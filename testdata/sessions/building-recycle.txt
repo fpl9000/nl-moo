@@ -1,0 +1,230 @@
+# Changing parents, removing properties and recycling (plan M7; design
+# §9.3, "Changing a parent", "Removing a property" and "Recycling an
+# object").
+
+@player Fran secret
+@player Michelle secret
+@player Ada secret wizard
+@player Pat secret programmer
+@login Fran secret
+@login Michelle secret
+@login Ada secret
+@login Pat secret
+@flush fran
+@flush michelle
+@flush ada
+@flush pat
+
+# Fran makes a lamp prototype with a property, a child of it, and a
+# grandchild that holds its own value.
+fran> @create $thing named generic light
+fran< You now have generic light, object #24, a child of the generic thing.
+fran> @set #24.aliases to ["light"]
+fran< Set.
+fran> @set light.lit to false
+fran< Set.
+fran> @set light.fuel to 5
+fran< Set.
+fran> @perms light f
+fran< The generic light is now fertile.
+fran> @create light named brass lantern
+fran< You now have brass lantern, object #25, a child of the generic light.
+fran> @set #25.aliases to ["lantern"]
+fran< Set.
+fran> @set lantern.lit to true
+fran< Set.
+fran> @create lantern named cracked lantern
+fran< You now have cracked lantern, object #26, a child of the brass lantern.
+fran> @set #26.aliases to ["cracked"]
+fran< Set.
+fran> @set cracked.fuel to 1
+fran< Set.
+fran> @set cracked.lit to false
+fran< Set.
+
+# A descendant that defines the name refuses a set that would add it
+# higher up: a fizzle for Fran and a diagnostic, which goes to Fran too.
+fran> @set cracked.wick to "long"
+fran< Set.
+fran> @set lantern.wick to "short"
+fran< Nothing seems to happen.
+fran< [diagnostic] @set on Fran (#20) failed (rejected:invariant, execution
+fran<~ ^[0-9a-f-]{36}\): effects\[0\] \(set_prop\) #25\.wick: #25\.wick$
+fran< was not added: the cracked lantern (#26), a descendant of the brass lantern
+fran< (#25), already defines wick
+
+# @chparent onto itself and onto a descendant is refused.
+fran> @chparent lantern to lantern
+fran< The brass lantern (#25) cannot be a child of itself.
+fran> @chparent lantern to cracked
+fran< The brass lantern (#25) cannot be a child of itself or of its own descendant,
+fran< the cracked lantern (#26).
+fran> @chparent lantern to $room
+fran< The brass lantern (#25) is now a child of the generic room (#3). Removed the own
+fran< values of fuel, lit and takeable.
+michelle> @chparent lantern to $container
+michelle< I see no lantern here.
+michelle> @create $thing named shade
+michelle< You now have shade, object #27, a child of the generic thing.
+michelle> @set #27.aliases to ["shade"]
+michelle< Set.
+michelle> @set shade.wick to "thin"
+michelle< Set.
+fran> @chparent lantern to #27
+fran< You may not make children of the shade (#27).
+michelle> @perms shade f
+michelle< The shade is now fertile.
+fran> @chparent lantern to #27
+fran< wick is defined on the cracked lantern (#26), a descendant of the brass lantern,
+fran< and on the shade (#27), so the brass lantern cannot be a child of the shade.
+fran< Remove one of them first.
+michelle> @rmprop shade.wick
+michelle< Removed wick from the shade (#27).
+fran> @chparent lantern to #27
+fran< The brass lantern (#25) is now a child of the shade (#27).
+fran> @show cracked.fuel
+fran< The cracked lantern has no property or method named fuel.
+fran> @show lantern.wick
+fran< The brass lantern has no property or method named wick.
+fran> @chparent lantern to light
+fran< The brass lantern (#25) is now a child of the generic light (#24).
+
+# @rmprop removes a definition and the descendants' own values.
+fran> @rmprop lantern.lit
+fran< The brass lantern inherits lit from the generic light (#24).
+fran> @rmprop light.lit
+fran< Removed lit from the generic light (#24).
+fran> @show cracked.lit
+fran< The cracked lantern has no property or method named lit.
+fran> @set cracked.lit to "dim"
+fran< Set.
+fran> @show cracked.lit
+fran< Property lit, defined on the cracked lantern (#26):
+fran<   Value:  "dim"
+fran<   Owner:  Fran (#20)
+fran<   Bits:   rc
+fran<   Schema: none
+
+# @recycle: refused for others' things and for players; then the lantern
+# goes, its child gets its parent, and what was inside goes nowhere.
+fran> @create $container named crate
+fran< You now have crate, object #28, a child of the generic container.
+fran> @set #28.aliases to ["crate"]
+fran< Set.
+fran> drop crate
+fran< You drop the crate.
+michelle< Fran drops the crate.
+ada< Fran drops the crate.
+pat< Fran drops the crate.
+fran> open crate
+fran< You open the crate.
+fran< Inside you see nothing.
+michelle< Fran opens the crate.
+ada< Fran opens the crate.
+pat< Fran opens the crate.
+fran> drop cracked
+fran< You drop the cracked lantern.
+michelle< Fran drops the cracked lantern.
+ada< Fran drops the cracked lantern.
+pat< Fran drops the cracked lantern.
+fran> @create $thing named wick
+fran< You now have wick, object #29, a child of the generic thing.
+fran> put wick in crate
+fran< You put the wick in the crate.
+michelle< Fran puts the wick in the crate.
+ada< Fran puts the wick in the crate.
+pat< Fran puts the wick in the crate.
+michelle> @recycle crate
+michelle< You may not recycle the crate.
+ada> @recycle Michelle
+ada< Players cannot be recycled.
+ada> @recycle #21
+ada< Players cannot be recycled.
+fran> @quota
+fran< Your quota is 20, and you own 5 objects.
+fran> @recycle crate
+fran< The crate vanishes.
+fran< Recycled the crate (#28).
+fran< Moved the wick (#29) to nowhere.
+michelle< The crate vanishes.
+ada< The crate vanishes.
+pat< The crate vanishes.
+fran> @quota
+fran< Your quota is 20, and you own 4 objects.
+fran> @show #29
+fran< wick (#29)
+fran<   Parent:     the generic thing (#5)
+fran<   Owner:      Fran (#20)
+fran<   Location:   nowhere
+fran<   Flags:      none
+fran<   Properties: none
+fran<   Methods:    none
+fran> @recycle lantern
+fran< The brass lantern vanishes.
+fran< Recycled the brass lantern (#25).
+fran< The cracked lantern (#26) is now a child of the generic light (#24).
+michelle< The brass lantern vanishes.
+ada< The brass lantern vanishes.
+pat< The brass lantern vanishes.
+fran> @show cracked
+fran< cracked lantern (#26)
+fran<   Aliases:    cracked
+fran<   Parent:     the generic light (#24)
+fran<   Owner:      Fran (#20)
+fran<   Location:   the first room (#14)
+fran<   Flags:      none
+fran<   Properties: lit, wick
+fran<   Methods:    none
+fran> @show #25
+fran< I see no #25 here.
+fran> @set cracked.home to "#25"
+fran< Nothing seems to happen.
+fran< [diagnostic] @set on Fran (#20) failed (rejected:invariant, execution
+fran<~ ^[0-9a-f-]{36}\): effects\[0\] \(set_prop\) #26\.home: value$
+fran< refers to a dead object: object has been recycled: #25
+
+# Recycling a room with players inside: each hears the notice before
+# going home, and a player whose home was the room goes to $player_start.
+# References to the room in other objects' properties stay as they were.
+fran> @dig Study
+fran< Made the room Study (#30).
+ada> @dig west,w|east,e to #30
+ada< Made the exit west (#31) from the first room (#14) to the Study (#30).
+ada< Made the exit east (#32) from the Study (#30) to the first room (#14).
+fran> @dig Den
+fran< Made the room Den (#33).
+michelle> @set me.home to "#33"
+michelle< Set.
+pat> @set me.home to "#30"
+pat< Set.
+michelle> west
+michelle< Study
+michelle< You see nothing here.
+fran< Michelle leaves west.
+ada< Michelle leaves west.
+pat< Michelle leaves west.
+pat> west
+pat< Study
+pat< You see Michelle here.
+fran< Pat leaves west.
+michelle< Pat arrives from the east.
+ada< Pat leaves west.
+fran> @recycle #30
+fran< Recycled the Study (#30).
+fran< Moved the east (#32) to nowhere.
+michelle< The Study vanishes.
+pat< The Study vanishes.
+michelle> look
+michelle< Den
+michelle< You see nothing here.
+pat> look
+pat< first room
+pat< A plain room with a doorway to the north.
+pat< You see Wizard, a brass lamp, an oak chest, Fran, Ada and a cracked lantern
+pat< here.
+pat> west
+pat< Nothing seems to happen.
+ada< [diagnostic] go on west (#31) failed (rejected:eval, execution
+ada<~ ^[0-9a-f-]{36}\): else\.effects\[0\]: this\.destination is #30,$
+ada< which is not a live object
+

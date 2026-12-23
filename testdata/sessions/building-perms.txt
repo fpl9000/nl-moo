@@ -1,0 +1,164 @@
+# Who may build what (plan M7; design §4.4 and §9.3): refusals for
+# objects a player does not own and for frozen objects, each of M7's
+# wizard-only built-ins refused for a non-wizard, @perms and @chown, and
+# @freeze and @unfreeze.
+
+@player Fran secret
+@player Michelle secret
+@player Ada secret wizard
+@player Pat secret programmer
+@login Fran secret
+@login Michelle secret
+@login Ada secret
+@login Pat secret
+@flush fran
+@flush michelle
+@flush ada
+@flush pat
+
+# Michelle makes a pebble; Fran may not change it.
+michelle> @create $thing named pebble
+michelle< You now have pebble, object #24, a child of the generic thing.
+michelle> drop pebble
+michelle< You drop the pebble.
+fran< Michelle drops the pebble.
+ada< Michelle drops the pebble.
+pat< Michelle drops the pebble.
+fran> @describe pebble as Mine now.
+fran< You may not change the description of the pebble.
+fran> @describe #24 as Mine now.
+fran< You may not change the description of the pebble.
+fran> @set pebble.color to "red"
+fran< You may not add color to the pebble.
+fran> @perms pebble f
+fran< You may not change the flags of the pebble.
+fran> @recycle pebble
+fran< You may not recycle the pebble.
+fran> @chparent pebble to $container
+fran< You may not change the parent of the pebble.
+fran> @rmprop pebble.color
+fran< You may not remove properties from the pebble.
+michelle> @set pebble.color to "grey"
+michelle< Set.
+fran> @rmprop pebble.color
+fran< You may not remove properties from the pebble.
+fran> @perms pebble.color rwc
+fran< You may not change the permissions of color on the pebble.
+# The shipped prototypes are wizard-owned and frozen.
+fran> @describe $thing as Mine.
+fran< You may not change the description of the generic thing.
+fran> @recycle $thing
+fran< You may not recycle the generic thing.
+fran> @rmprop $thing.takeable
+fran< You may not remove properties from the generic thing.
+pat> @rmmethod $thing.take
+pat< You may not remove methods from the generic thing.
+pat> @perms $thing.take rx
+pat< The generic thing is frozen.
+ada> @rmprop $thing.nope
+ada< The generic thing has no property named nope.
+ada> @rmprop $thing.description
+ada< description is built in and cannot be removed.
+
+# Each of M7's wizard-only built-ins is refused for a non-wizard.
+fran> @chown pebble to Fran
+fran< Only wizards may do that.
+fran> @freeze pebble
+fran< Only wizards may do that.
+fran> @unfreeze pebble
+fran< Only wizards may do that.
+fran> @quota Michelle
+fran< Only wizards may do that.
+fran> @quota Michelle is 100
+fran< Only wizards may do that.
+fran> @program/raw pebble.roll
+fran< Only wizards may do that.
+fran> @rmmethod pebble.roll
+fran< Only programmers may do that.
+
+# @perms on a property, on an object's Fertile flag, and with -.
+michelle> @perms pebble.color r
+michelle< color on the pebble now has the bits r.
+michelle> @show pebble.color
+michelle< Property color, defined on the pebble (#24):
+michelle<   Value:  "grey"
+michelle<   Owner:  Michelle (#21)
+michelle<   Bits:   r
+michelle<   Schema: none
+fran> @show pebble.color
+fran< Property color, defined on the pebble (#24):
+fran<   Value:  "grey"
+fran<   Owner:  Michelle (#21)
+fran<   Bits:   r
+fran<   Schema: none
+michelle> @perms pebble.color -
+michelle< color on the pebble now has the bits -.
+fran> @show pebble.color
+fran< You may not read color on the pebble.
+michelle> @perms pebble.color rq
+michelle< A property's bits are any of r, w and c, or - for none.
+michelle> @perms pebble f
+michelle< The pebble is now fertile.
+fran> @create pebble named copy
+fran< You now have copy, object #25, a child of the pebble.
+michelle> @perms pebble -
+michelle< The pebble is no longer fertile.
+michelle> @perms pebble -
+michelle< The pebble is not fertile.
+
+# @chown gives an object a new owner, and its properties keep theirs.
+ada> @chown #24 to Fran
+ada< The pebble (#24) now belongs to Fran (#20).
+ada> @show #24
+ada< pebble (#24)
+ada<   Parent:     the generic thing (#5)
+ada<   Owner:      Fran (#20)
+ada<   Location:   the first room (#14)
+ada<   Flags:      none
+ada<   Properties: color
+ada<   Methods:    none
+ada> @show #24.color
+ada< Property color, defined on the pebble (#24):
+ada<   Value:  "grey"
+ada<   Owner:  Michelle (#21)
+ada<   Bits:   -
+ada<   Schema: none
+# Owning a property is not enough to remove it: the object's owner may.
+michelle> @rmprop pebble.color
+michelle< You may not remove properties from the pebble.
+ada> @chown #24.color to Ada
+ada< color on the pebble now belongs to Ada (#22).
+ada> @show #24.color
+ada< Property color, defined on the pebble (#24):
+ada<   Value:  "grey"
+ada<   Owner:  Ada (#22)
+ada<   Bits:   -
+ada<   Schema: none
+fran> @set pebble.size to 3
+fran< Set.
+fran> @rmprop pebble.color
+fran< Removed color from the pebble (#24).
+fran> @rmprop pebble.color
+fran< The pebble has no property named color.
+ada> @chown #24.nothing to Fran
+ada< The pebble has no property or method named nothing.
+ada> @chown #24 to Nobody
+ada< There is no player named Nobody.
+
+# @freeze stops changes to methods and properties by anyone but a wizard;
+# @unfreeze lets them again.
+ada> @freeze #24
+ada< The pebble is now frozen.
+ada> @freeze #24
+ada< The pebble is already frozen.
+fran> @rmprop pebble.size
+fran< The pebble is frozen.
+fran> @recycle pebble
+fran< The pebble is frozen.
+ada> @unfreeze #24
+ada< The pebble is no longer frozen.
+ada> @unfreeze #24
+ada< The pebble is not frozen.
+fran> @rmprop pebble.size
+fran< Removed size from the pebble (#24).
+

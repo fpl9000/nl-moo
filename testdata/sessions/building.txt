@@ -1,0 +1,122 @@
+# Building without the LLM (plan M7): a builder with no special flags makes
+# a room, a wizard links it to the first room, and the builder digs on from
+# there, makes a container, describes it and gives it a property, until the
+# quota runs out. @dig, @create, @describe and @set (design §9.3).
+
+@player Fran secret
+@player Michelle secret
+@player Ada secret wizard
+@player Pat secret programmer
+@login Fran secret
+@login Michelle secret
+@login Ada secret
+@login Pat secret
+@flush fran
+@flush michelle
+@flush ada
+@flush pat
+
+# The first form of @dig makes a room nowhere. The first room is the
+# wizard's, so the builder cannot dig an exit from it.
+fran> @quota
+fran< Your quota is 20, and you own 0 objects.
+fran> @dig Kitchen
+fran< Made the room Kitchen (#24).
+fran> @dig east,e|west,w to Kitchen
+fran< You may not add exits to the first room (#14).
+# A wizard links the builder's room to the first room, by number.
+ada> @dig east,e|west,w to #24
+ada< Made the exit east (#25) from the first room (#14) to the Kitchen (#24).
+ada< Made the exit west (#26) from the Kitchen (#24) to the first room (#14).
+michelle> east
+michelle< Kitchen
+michelle< You see nothing here.
+fran< Michelle leaves east.
+ada< Michelle leaves east.
+pat< Michelle leaves east.
+fran> east
+fran< Kitchen
+fran< You see Michelle here.
+michelle< Fran arrives from the west.
+ada< Fran leaves east.
+pat< Fran leaves east.
+# In a room of their own, the builder digs a new room with exits both
+# ways; compass names fill in the exits' messages.
+fran> @dig north,n|south,s to Pantry
+fran< Made the room Pantry (#27).
+fran< Made the exit north (#28) from the Kitchen (#24) to the Pantry (#27).
+fran< Made the exit south (#29) from the Pantry (#27) to the Kitchen (#24).
+fran> north
+fran< Pantry
+fran< You see nothing here.
+michelle< Fran leaves north.
+fran> south
+fran< Kitchen
+fran< You see Michelle here.
+michelle< Fran arrives from the north.
+# An exit to an existing room, by number, and an exit that is not a
+# compass direction, whose messages are the plain ones.
+fran> north
+fran< Pantry
+fran< You see nothing here.
+michelle< Fran leaves north.
+fran> @dig hatch to #24
+fran< Made the exit hatch (#30) from the Pantry (#27) to the Kitchen (#24).
+fran> hatch
+fran< Kitchen
+fran< You see Michelle here.
+michelle< Fran arrives.
+fran> @dig up|down to #14
+fran< You may not add exits to the first room (#14).
+fran> @dig door to #99
+fran< There is no room #99.
+fran> @dig door to #18
+fran< The brass lamp (#18) is not a room.
+
+# A container from a fertile prototype, described, aliased and given a
+# property; and a child of the builder's own container.
+fran> @create $container named oak chest
+fran< You now have oak chest, object #31, a child of the generic container.
+fran> @set #31.aliases to ["chest"]
+fran< Set.
+fran> @describe chest as A heavy oak chest.
+fran< You describe the oak chest.
+fran> @set chest.weight to 40
+fran< Set.
+fran> drop chest
+fran< You drop the oak chest.
+michelle< Fran drops the oak chest.
+fran> open chest
+fran< You open the oak chest.
+fran< Inside you see nothing.
+michelle< Fran opens the oak chest.
+michelle> look chest
+michelle< A heavy oak chest.
+fran> @create chest named little chest
+fran< You now have little chest, object #32, a child of the oak chest.
+fran> @quota
+fran< Your quota is 20, and you own 7 objects.
+
+# Quota is counted for everything @dig would make before anything is
+# made: with room for one more object, a room and two exits are refused
+# and nothing is made, and one room is not.
+ada> @quota Fran is 8
+ada< Fran's quota is now 8; Fran owns 7 objects.
+fran> @dig west|east to Cellar
+fran< That needs quota for 3 new objects, and you have room for 1. Nothing was made.
+fran> @quota
+fran< Your quota is 8, and you own 7 objects.
+fran> @dig Attic
+fran< Made the room Attic (#33).
+fran> @create $thing named pebble
+fran< You have no quota left.
+# A quota set below what the player owns stops all creation.
+ada> @quota Fran is 5
+ada< Fran's quota is now 5; Fran owns 8 objects.
+ada> @quota Fran
+ada< Fran's quota is 5; Fran owns 8 objects.
+fran> @create $thing named pebble
+fran< You have no quota left.
+fran> @dig Attic
+fran< You have no quota left.
+
