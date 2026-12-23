@@ -223,6 +223,9 @@ func TestResolve(t *testing.T) {
 		{"this.nosuch", 0, false, "no property"},
 		{"this.secret", 0, false, "not readable"}, // Michelle's, no r bit
 		{"$nosuch", 0, false, "no property"},
+		{"$welcome_msg", 0, false, "not an object"},
+		{"$settings.k", 0, false, "not an object"}, // a map on #0 is no object to step into
+		{"#0.settings.k", cellar, false, ""},       // but #0's map itself can be read
 		{"event.object", 0, false, "only in hooks"},
 	}
 	for _, c := range cases {

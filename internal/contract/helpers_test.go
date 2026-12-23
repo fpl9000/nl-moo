@@ -92,6 +92,10 @@ func newWorld(t testing.TB) *world.World {
 			"container": p(wiz, world.PropRead, `"#6"`),
 			"nothing":   p(wiz, world.PropRead, `"#-1"`),
 			"open":      p(wiz, world.PropRead|world.PropWrite, `"#5"`),
+			// #0 may hold any type of value (§12.1, decided Dec 23,
+			// 2026), but a $name must still name an object.
+			"welcome_msg": p(wiz, world.PropRead, `"Welcome!"`),
+			"settings":    p(wiz, world.PropRead, `{"k":"#78"}`),
 		}),
 		obj(root, world.Nothing, wiz, "root object", world.Nothing, world.FlagFertile, map[string]world.Property{
 			"description": p(wiz, rc, `""`),

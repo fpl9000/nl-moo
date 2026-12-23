@@ -106,10 +106,18 @@ func (r *resolver) object(s *Selector, allowNothing bool) (world.ObjID, error) {
 		}
 		v = id
 	case RootSystem:
-		// $name is #0.name, read afresh every time (§12.1).
+		// $name is #0.name, read afresh every time (§12.1). #0's
+		// properties may hold any type of value (decided Dec 23, 2026),
+		// but a $name must name an object, so a map there cannot be
+		// stepped into as $name.key: that is an error, as §12.1's
+		// "strict errors" asks, and as the expression language's $name
+		// already is (mech's system).
 		pv, err := r.step(world.SystemObject, s.Ref)
 		if err != nil {
 			return fail("$%s: %v", s.Ref, err)
+		}
+		if _, ok := asRef(pv); !ok {
+			return fail("$%s: #0.%s holds %s, not an object", s.Ref, s.Ref, describeAny(pv))
 		}
 		v = pv
 	case RootArgs, RootEvent:
