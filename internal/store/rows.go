@@ -268,7 +268,11 @@ func accountToRow(p world.PlayerID, a world.Account) playerRow {
 // any order. The next object number is one more than the highest number in
 // the objects table, live or recycled, because every object ever created
 // keeps its row (recycling only marks it), so no number is reused.
-func buildWorld(objs []objectRow, props []propRow, methods []methodRow, players []playerRow) (*world.World, error) {
+//
+// versions holds the highest version that method_versions keeps for each
+// (object, name). The world numbers a method saved again after @rmmethod
+// above it (world.MethodVersionFloor; §5, "Rebuilding a past prompt").
+func buildWorld(objs []objectRow, props []propRow, methods []methodRow, players []playerRow, versions []versionMax) (*world.World, error) {
 	byID := make(map[int64]*world.Object)
 	var live []*world.Object
 	var recycled []world.ObjID
@@ -326,7 +330,22 @@ func buildWorld(objs []objectRow, props []propRow, methods []methodRow, players 
 	for _, r := range players {
 		accounts[world.ObjID(r.Obj)] = world.Account{PwHash: r.PwHash, Quota: int(r.Quota), LastSeen: strOrEmpty(r.LastSeen)}
 	}
-	return world.LoadWithAccounts(live, recycled, next, accounts)
+	w, err := world.LoadWithAccounts(live, recycled, next, accounts)
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range versions {
+		w.SetMethodVersionFloor(world.ObjID(v.Obj), v.Name, int(v.Version))
+	}
+	return w, nil
+}
+
+// versionMax is the highest version method_versions holds for one
+// (object, name) pair.
+type versionMax struct {
+	Obj     int64
+	Name    string
+	Version int64
 }
 
 // rowToMethod converts a methods row back to a Method.

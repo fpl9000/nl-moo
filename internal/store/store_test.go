@@ -107,23 +107,11 @@ func sample(t *testing.T) *world.World {
 	return w
 }
 
-// recycle recycles obj in w. World has no Recycle mutator until M7, so the
-// test rebuilds the world without obj, recycled, through Load.
+// recycle recycles obj in w with World.Recycle (M7).
 func recycle(t *testing.T, w *world.World, obj world.ObjID) {
 	t.Helper()
-	var objs []*world.Object
-	for _, id := range w.ObjectIDs() {
-		if id == obj {
-			continue
-		}
-		o, _ := w.Object(id)
-		c := *o
-		c.Contents = nil
-		objs = append(objs, &c)
-	}
-	nw, err := world.LoadWithAccounts(objs, append(w.RecycledIDs(), obj), w.NextID(), w.Accounts())
+	_, err := w.Recycle(obj, nil)
 	must(t, err)
-	*w = *nw
 }
 
 // initTx is the transaction that writes all of w, as nl-moo init does.
@@ -596,6 +584,67 @@ func TestRecipientEventsSince(t *testing.T) {
 		must(t, err)
 		if len(got) != 0 || older != 0 {
 			t.Errorf("none: %d and %d older", len(got), older)
+		}
+	})
+}
+
+// TestBuildingPersists: the changes of M7's building mutators survive a
+// commit and a reload in both stores: a removed method (whose numbering a
+// new method of the same name continues after the reload, from
+// method_versions), a removed property, a reparented object that lost an
+// own value, and a recycled object with a child.
+func TestBuildingPersists(t *testing.T) {
+	forEachStore(t, func(t *testing.T, s testStore) {
+		ctx := context.Background()
+		w := sample(t)
+		must(t, s.Commit(ctx, initTx(w)))
+		const lamp, fran = world.ObjID(16), world.ObjID(15)
+
+		next := w.Fork()
+		if _, err := next.RemoveMethod(lamp, "rub"); err != nil { // rub is at version 2
+			t.Fatal(err)
+		}
+		if _, err := next.RemoveProp(lamp, "gold"); err != nil {
+			t.Fatal(err)
+		}
+		// The dented lamp (#17) holds its own songs; reparenting it to the
+		// generic thing loses that value. A new thing is made under it,
+		// and then the dented lamp is recycled, so that thing is
+		// reparented to the generic thing in turn.
+		lost, err := next.Chparent(17, 5)
+		must(t, err)
+		if len(lost) != 1 || lost[0].Prop != "songs" {
+			t.Fatalf("lost %v", lost)
+		}
+		kid, err := next.Create(17, fran, "kid", 0)
+		must(t, err)
+		rep, err := next.Recycle(17, nil)
+		must(t, err)
+		if len(rep.Children) != 1 || rep.Children[0] != kid {
+			t.Fatalf("recycle report %+v", rep)
+		}
+		tx := next.Delta(w)
+		tx.SavedBy, tx.Time = fran, when.Add(time.Hour)
+		must(t, s.Commit(ctx, &tx))
+
+		back, err := s.LoadWorld(ctx)
+		must(t, err)
+		sameWorld(t, next, back)
+		if _, ok := back.MethodByName(lamp, "rub"); ok {
+			t.Error("rub came back")
+		}
+		if back.IsLive(17) || !back.IsRecycled(17) {
+			t.Error("#17 is not recycled after the reload")
+		}
+		if o, _ := back.Object(kid); o.Parent != 5 {
+			t.Errorf("kid's parent %v", o.Parent)
+		}
+		if got := back.MethodVersionFloor(lamp, "RUB"); got != 2 {
+			t.Errorf("floor after reload %d, want 2", got)
+		}
+		must(t, back.SetMethod(lamp, world.Method{Name: "rub", Signature: "this none none", Owner: fran, Body: "Again."}))
+		if m, _ := back.MethodByName(lamp, "rub"); m.Version != 3 {
+			t.Errorf("rub saved again has version %d, want 3", m.Version)
 		}
 	})
 }

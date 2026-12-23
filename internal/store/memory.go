@@ -114,7 +114,22 @@ func (m *Memory) LoadWorld(ctx context.Context) (*world.World, error) {
 	for _, id := range slices.Sorted(maps.Keys(m.t.players)) {
 		players = append(players, m.t.players[id])
 	}
-	w, err := buildWorld(objs, props, methods, players)
+	// The highest version kept for each (object, name), like the SQLite
+	// store's GROUP BY query.
+	type pair struct {
+		obj  int64
+		name string
+	}
+	top := map[pair]int64{}
+	for k := range m.t.versions {
+		key := pair{k.obj, k.name}
+		top[key] = max(top[key], k.version)
+	}
+	var versions []versionMax
+	for k, v := range top {
+		versions = append(versions, versionMax{Obj: k.obj, Name: k.name, Version: v})
+	}
+	w, err := buildWorld(objs, props, methods, players, versions)
 	if err != nil {
 		return nil, fmt.Errorf("store: loading the world: %w", err)
 	}

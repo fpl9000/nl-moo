@@ -28,15 +28,21 @@ import (
 // The mutators in this file are deliberately few: just the ones needed to
 // build worlds whose invariants and inheritance rules can be tested. Each
 // enforces the invariants of invariants.go and none checks permissions (see
-// the package comment). Recycling, re-parenting and chown get their mutators
-// with the building commands at M7, where their remaining semantics (what
-// happens to a recycled object's contents and children, for example) are
-// decided; perms.go already has their permission rules.
+// the package comment). Recycling, re-parenting, chown and the removal of
+// methods and properties have their mutators in building.go, added with
+// M7's building commands; perms.go has their permission rules.
 type World struct {
 	objects  map[ObjID]*Object    // live objects only
 	recycled map[ObjID]bool       // IDs of recycled objects, kept so they stay unusable
 	nextID   ObjID                // the ID Create will hand out next
 	accounts map[PlayerID]Account // the players table of §5 (accounts.go)
+
+	// floors records, for each object, the highest version of each method
+	// it once had and no longer has, keyed by MethodKey, so that a method
+	// saved again under that name continues the numbering (building.go,
+	// MethodVersionFloor). Inner maps are never changed in place, because
+	// Fork shares them.
+	floors map[ObjID]map[string]int
 
 	// gen identifies the objects this World may change in place: those
 	// whose own gen field equals it. See Fork.
@@ -58,6 +64,7 @@ func New() *World {
 		objects:  make(map[ObjID]*Object),
 		recycled: make(map[ObjID]bool),
 		accounts: make(map[PlayerID]Account),
+		floors:   make(map[ObjID]map[string]int),
 		gen:      nextGen(),
 	}
 }
@@ -81,6 +88,7 @@ func (w *World) Fork() *World {
 		objects:  maps.Clone(w.objects),
 		recycled: maps.Clone(w.recycled),
 		accounts: maps.Clone(w.accounts), // a few rows of plain values
+		floors:   maps.Clone(w.floors),   // inner maps are shared and never changed in place
 		nextID:   w.nextID,
 		gen:      nextGen(),
 	}
@@ -650,11 +658,12 @@ func (w *World) SetProp(obj ObjID, name string, value JSONValue) error {
 //
 // Version (§5) numbers the method's edits. The stored method gets the next
 // one: 1 for a method new on obj, or one more than the version it replaces.
-// A caller may ask for a higher number by passing it in Version, which is
-// how M7's @program will continue a removed method's numbering (§5, "a
-// method saved later with the same name on the same object starts at one
-// more than the highest version still in method_versions"); a Version no
-// higher than the next one is ignored, so a caller may edit a copy of a
+// A method new on obj after one of the same name was removed starts at one
+// more than the removed method's version (MethodVersionFloor), as §5 asks
+// ("a method saved later with the same name on the same object starts at
+// one more than the highest version still in method_versions").
+// A caller may ask for a higher number by passing it in Version; a Version
+// no higher than the next one is ignored, so a caller may edit a copy of a
 // method it looked up and pass it back. RuleFrom must be 0 (a hand-written
 // rule) or name a version no later than this one, and only a method with a
 // rule may have one.
@@ -701,14 +710,17 @@ func (w *World) SetMethod(obj ObjID, m Method) error {
 		return err
 	}
 
-	// Number the version (§5): one more than the method replaced, if any.
+	// Number the version (§5): one more than the method replaced, if any,
+	// or, for a method new on this object, one more than the highest
+	// version of a removed method of the same name (MethodVersionFloor).
 	// A method new on this object, including an override of an inherited
 	// one, starts with the r bit set (§4.4, "Who may read a method"):
-	// clearing it is a later edit, as @perms makes one (M7).
+	// clearing it is a later edit, as @perms makes one.
 	prev := 0
 	if old, ok := o.Methods[MethodKey(m.Name)]; ok {
 		prev = old.Version
 	} else {
+		prev = w.MethodVersionFloor(obj, m.Name)
 		m.Perms |= MethodRead
 	}
 	m.Version = max(m.Version, prev+1)

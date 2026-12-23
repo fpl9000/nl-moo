@@ -255,10 +255,11 @@ func (s *SQLite) SchemaVersion(ctx context.Context) (int, error) {
 // LoadWorld reads every table that holds world state and builds the World.
 func (s *SQLite) LoadWorld(ctx context.Context) (*world.World, error) {
 	var (
-		objs    []objectRow
-		props   []propRow
-		methods []methodRow
-		players []playerRow
+		objs     []objectRow
+		props    []propRow
+		methods  []methodRow
+		players  []playerRow
+		versions []versionMax
 	)
 	// One read transaction, so the four reads see one consistent state
 	// even if another process commits meanwhile.
@@ -295,18 +296,30 @@ func (s *SQLite) LoadWorld(ctx context.Context) (*world.World, error) {
 		if err != nil {
 			return err
 		}
-		return queryRows(ctx, tx, `SELECT obj, pw_hash, quota, last_seen FROM players ORDER BY obj`,
+		err = queryRows(ctx, tx, `SELECT obj, pw_hash, quota, last_seen FROM players ORDER BY obj`,
 			func(r *sql.Rows) error {
 				var p playerRow
 				err := r.Scan(&p.Obj, &p.PwHash, &p.Quota, &p.LastSeen)
 				players = append(players, p)
 				return err
 			})
+		if err != nil {
+			return err
+		}
+		// The highest version kept for each method name, so that a method
+		// saved again after @rmmethod continues its numbering (§5).
+		return queryRows(ctx, tx, `SELECT obj, name, MAX(version) FROM method_versions GROUP BY obj, name ORDER BY obj, name`,
+			func(r *sql.Rows) error {
+				var v versionMax
+				err := r.Scan(&v.Obj, &v.Name, &v.Version)
+				versions = append(versions, v)
+				return err
+			})
 	})
 	if err != nil {
 		return nil, fmt.Errorf("store: loading the world: %w", err)
 	}
-	w, err := buildWorld(objs, props, methods, players)
+	w, err := buildWorld(objs, props, methods, players, versions)
 	if err != nil {
 		return nil, fmt.Errorf("store: loading the world: %w", err)
 	}
