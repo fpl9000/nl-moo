@@ -282,7 +282,11 @@ func (s *Session) runLine(line string) {
 	pending := s.pending
 	s.pending = nil
 	var pr parser.Result
+	before := world.Nothing // where the player was when the command ran
 	res, err := s.srv.opt.Engine.Dispatch(s.srv.ctx(), func(w *world.World) *engine.InvokeRequest {
+		if o, ok := w.Object(p); ok {
+			before = o.Location
+		}
 		ok := false
 		if pending != nil {
 			pr, ok = parser.Answer(w, p, pending, line)
@@ -317,6 +321,17 @@ func (s *Session) runLine(line string) {
 			s.tell(pr.Reply)
 		}
 		return
+	}
+	if res.Status == mech.Done && line != "look" {
+		// A command that moved the player, such as walking through an
+		// exit, is followed by a look at where they are now, as in
+		// LambdaCore, whose rooms showed themselves to whoever entered
+		// (decided Dec 22, 2026). The method narrates the move to others;
+		// this is the mover's own view, so the engine still narrates
+		// nothing (§10).
+		if o, ok := res.Snapshot.World.Object(p); ok && o.Location != before && o.Location != world.Nothing {
+			s.runLine("look")
+		}
 	}
 	if res.Status == mech.NeedsInference {
 		// The tree reached a natural-language method, which needs the

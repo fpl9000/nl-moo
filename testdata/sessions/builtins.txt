@@ -11,6 +11,7 @@ fran< Michelle has connected.
 # page reaches a player in another room, and only them.
 michelle> north
 fran< Michelle leaves north.
+michelle<* You see nothing here.
 fran> page michelle Dinner is ready.
 fran< You page Michelle.
 michelle< Fran pages, "Dinner is ready."
@@ -71,6 +72,7 @@ fran< 2 players are connected.
 
 # quit ends the session; the room hears it, and the player goes home.
 fran> north
+fran<* You see Michelle here.
 michelle< Fran arrives from the south.
 michelle> quit
 michelle< *** Disconnected ***
@@ -81,6 +83,7 @@ fran< garden
 fran< A small walled garden, with a gate to the south.
 fran< You see nothing here.
 fran> s
+@flush fran
 fran> look
 fran< first room
 fran< A plain room with a doorway to the north.

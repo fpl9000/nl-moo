@@ -32,16 +32,18 @@ michelle> "Thanks!
 michelle< You say, "Thanks!"
 fran< Michelle says, "Thanks!"
 
+# Walking through an exit shows the walker the room they arrive in.
 fran> north
-fran<.
-michelle< Fran leaves north.
-fran> look
 fran< garden
 fran< A small walled garden, with a gate to the south.
 fran< You see nothing here.
 fran<.
+michelle< Fran leaves north.
 
 michelle> n
+michelle< garden
+michelle< A small walled garden, with a gate to the south.
+michelle< You see Fran here.
 fran< Michelle arrives from the south.
 michelle> :waves.
 michelle< Michelle waves.
