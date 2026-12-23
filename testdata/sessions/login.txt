@@ -1,0 +1,51 @@
+# The login prompt (design §9.2 and §9.3): only connect, create, quit and
+# help are accepted before a player connects, and open registration lets a
+# stranger make a player, one per network address per hour by default.
+
+@config open_registration = true
+@player Fran secret
+
+@connect anon
+anon> look
+anon< Type "connect <name> <password>" to connect, "create <name> <password>" to make
+anon< a new player, "help" for help, or "quit" to leave.
+anon> @password secret x
+anon< Type "connect <name> <password>" to connect, "create <name> <password>" to make
+anon< a new player, "help" for help, or "quit" to leave.
+anon> connect Fran
+anon< Usage: connect <name> <password>
+anon> connect Fran wrong
+anon< Either that player does not exist, or has a different password.
+anon> connect Nobody secret
+anon< Either that player does not exist, or has a different password.
+anon> help connect
+anon< connect <name> <password>
+anon<
+anon< Connects you as the player <name>. If you are already connected somewhere else,
+anon< this connection takes over from that one.
+
+# Names follow the rules of §9.2, and differ from every other player's.
+anon> create fran pw
+anon< There is already a player named fran.
+anon> create me pw
+anon< "me" is a word the parser uses, so it cannot be a player's name.
+anon> create Zed pw
+anon< *** Connected ***
+anon< first room
+anon< A plain room with a doorway to the north.
+anon< You see Wizard, a brass lamp, an oak chest and Fran here.
+anon> @programmer Zed
+anon< Only wizards may do that.
+
+# The rate limit: one creation per address per hour.
+@connect anon2
+anon2> create Yan pw
+anon2< Too many players were made from your address in the last hour. Try again later.
+anon2> quit
+anon2< *** Disconnected ***
+anon2<closed
+
+# A player connects by name or alias, without regard to case.
+@connect again
+again> connect FRAN secret
+again< *** Connected ***

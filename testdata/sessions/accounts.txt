@@ -1,0 +1,85 @@
+# The account commands of design §9.2: wizard-only commands refused for
+# everyone else, with nothing changed, and what each does for a wizard.
+
+@player Fran secret
+@player Ada wizpw wizard
+@login Fran secret
+@login Ada wizpw
+fran< Ada has connected.
+
+# Every wizard-only command is refused for a non-wizard, who reads only
+# this, and nothing changes (see the wizard's checks below).
+fran> @make-player Bob
+fran< Only wizards may do that.
+fran> @wizard Fran
+fran< Only wizards may do that.
+fran> @unwizard Ada
+fran< Only wizards may do that.
+fran> @programmer Fran
+fran< Only wizards may do that.
+fran> @unprogrammer Fran
+fran< Only wizards may do that.
+fran> @newpassword Ada hacked
+fran< Only wizards may do that.
+fran<.
+ada> @unwizard Fran
+ada< Fran is not a wizard.
+ada> @wizard Ada
+ada< Ada is already a wizard.
+ada> @unprogrammer Fran
+ada< Fran is not a programmer.
+
+# A wizard makes a player with a password, and one without, whose
+# generated password only the wizard reads.
+ada> @make-player Bob bobpw
+ada< Made the player Bob (#22).
+ada> @make-player Carol
+ada< Made the player Carol (#23).
+ada< Carol's password is: generated1
+ada> @make-player bob
+ada< There is already a player named bob.
+ada> @make-player 9lives
+ada< A player's name may not start with a digit.
+ada> @make-player x
+ada< A player's name must be 2 to 20 characters long.
+ada> @make-player here
+ada< "here" is a word the parser uses, so it cannot be a player's name.
+ada> @make-player has.dot
+ada< A player's name may use only letters, digits, - and _.
+ada> @make-player
+ada< Usage: @make-player <name> [<password>]
+
+# The Programmer flag: clear on a new player, set and cleared by a wizard.
+ada> @programmer Bob
+ada< Bob is now a programmer.
+ada> @programmer bob
+ada< Bob is already a programmer.
+ada> @unprogrammer Bob
+ada< Bob is no longer a programmer.
+ada> @wizard Carol
+ada< Carol is now a wizard.
+ada> @unwizard Carol
+ada< Carol is no longer a wizard.
+ada> @wizard Nobody
+ada< There is no player named Nobody.
+
+# Passwords.
+fran> @password wrong newpw
+fran< That is not your current password. Nothing was changed.
+fran> @password secret newpw
+fran< Your password is changed.
+fran> @password newpw
+fran< Usage: @password <old password> <new password>
+ada> @newpassword Bob reset
+ada< Bob's password is changed.
+ada> @newpassword Nobody x
+ada< There is no player named Nobody.
+
+# The new passwords work, and the old ones do not.
+@connect anon
+anon> connect Fran secret
+anon< Either that player does not exist, or has a different password.
+anon> connect Bob bobpw
+anon< Either that player does not exist, or has a different password.
+anon> connect Bob reset
+anon< *** Connected ***

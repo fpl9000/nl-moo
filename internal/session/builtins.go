@@ -435,11 +435,9 @@ func duration(d time.Duration) string {
 	return unit(int(d/(24*time.Hour)), "day")
 }
 
-// quit is "quit" (§9.3): it ends the session.
-func (s *Session) quit(string) bool {
-	s.writeDirect("*** Disconnected ***")
-	return true
-}
+// quit is "quit" (§9.3): it ends the session. The session loop
+// disconnects the player and says goodbye.
+func (s *Session) quit(string) bool { return true }
 
 // help is "help [<topic>]" (§9.3): text compiled into the server.
 func (s *Session) help(args string) bool {

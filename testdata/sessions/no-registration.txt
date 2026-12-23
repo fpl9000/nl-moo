@@ -1,0 +1,8 @@
+# With open registration off, which is the default, create is refused.
+
+@connect anon
+anon> create Zed pw
+anon< You cannot create a player here. Ask a wizard to make one for you.
+anon> quit
+anon< *** Disconnected ***
+anon<closed

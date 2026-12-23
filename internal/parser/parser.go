@@ -573,8 +573,7 @@ func methodAnswers(m *world.Method, verb string) bool {
 func commandNames(w *world.World, player world.ObjID) *nameSet {
 	s := &nameSet{exact: map[string]bool{}}
 	seen := map[world.ObjID]bool{}
-	var add func(id world.ObjID)
-	add = func(id world.ObjID) {
+	add := func(id world.ObjID) {
 		for id != world.Nothing && !seen[id] {
 			seen[id] = true
 			o, ok := w.Object(id)
@@ -718,7 +717,10 @@ func prompt(w *world.World, phrase string, candidates []world.ObjID) string {
 	names := make([]string, len(candidates))
 	count := map[string]int{}
 	for i, id := range candidates {
-		names[i] = mech.RenderNotice(w, "{the(this)}", id, world.Nothing)
+		// The renderer capitalizes the start of a message, so the name is
+		// rendered after a word and the word is dropped: "of the oak
+		// chest" becomes "the oak chest", and "Michelle" stays capital.
+		names[i] = strings.TrimPrefix(mech.RenderNotice(w, "of {the(this)}", id, world.Nothing), "Of ")
 		count[names[i]]++
 	}
 	for i, id := range candidates {

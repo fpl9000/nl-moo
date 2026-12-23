@@ -45,7 +45,7 @@ func init() {
 	add([]byte("i\r\x00")...)
 	add([]byte("look\n")...)
 	add(IAC, SB, NAWS, 1, IAC, IAC, 0, 50, IAC, SE) // width 511 (0x01FF), with 255 escaped
-	add([]byte("caf\xc3\xa9 \xff\xff ok\r\n")...)       // é, then an escaped data 255 (invalid UTF-8)
+	add([]byte("caf\xc3\xa9 \xff\xff ok\r\n")...)   // é, then an escaped data 255 (invalid UTF-8)
 	add(IAC, NOPByte)
 	add([]byte("x\tyz\x1b[A\r\n")...)
 }

@@ -1,0 +1,87 @@
+# The built-ins without @ (design §9.3): page, who, quit and help, and the
+# session setting @option (§9.2).
+
+@player Fran secret
+@player Michelle secret2
+@player Sam secret3
+@login Fran secret
+@login Michelle secret2
+fran< Michelle has connected.
+
+# page reaches a player in another room, and only them.
+michelle> north
+fran< Michelle leaves north.
+fran> page michelle Dinner is ready.
+fran< You page Michelle.
+michelle< Fran pages, "Dinner is ready."
+michelle<.
+fran> page Sam hello
+fran< Sam is not connected.
+fran> page Nobody hello
+fran< There is no player named Nobody.
+fran> page Michelle
+fran< Usage: page <player> <message>
+
+# who lists the connected players with their connected and idle times.
+fran> who
+fran<~ ^Player +Connected +Idle$
+fran<~ ^Fran +\d+ seconds? +\d+ seconds?$
+fran<~ ^Michelle +\d+ seconds? +\d+ seconds?$
+fran< 2 players are connected.
+
+# help with no topic, with programming, and with an unknown topic.
+fran> help
+fran< Help topics. Type "help <topic>" to read one.
+fran<* Writing methods:  programming
+@flush fran
+fran> help programming
+fran< How to write a method that behaves. Natural-language methods fail in
+fran< characteristic ways, and three rules prevent most of it:
+@flush fran
+fran> help @frobnicate
+fran< There is no help on "@frobnicate". Type "help" for the list of topics.
+
+# @option sets the wrap width of this session alone.
+fran> @option width=40
+fran< Lines are now wrapped at 40 columns.
+fran> help create
+fran< create <name> <password>
+fran<
+fran< Makes a new player and connects you as
+fran< it, when the server allows players to
+fran< create themselves. A name is one word of
+fran< 2 to 20 letters, digits, - and _, not
+fran< starting with a digit.
+fran> @option width=80
+fran< Lines are now wrapped at 80 columns.
+fran> @option width=5
+fran< The width must be a number of columns from 20 to 1000.
+fran> @option colour=on
+fran< Colour is on.
+fran> @option speed=fast
+fran< There is no option named speed. The options are width and colour.
+
+# A line whose first word is a built-in never reaches a method, even when
+# the built-in rejects its arguments.
+fran> WHO
+fran<~ ^Player
+fran<~ ^Fran
+fran<~ ^Michelle
+fran< 2 players are connected.
+
+# quit ends the session; the room hears it, and the player goes home.
+fran> north
+michelle< Fran arrives from the south.
+michelle> quit
+michelle< *** Disconnected ***
+michelle<closed
+fran< Michelle has disconnected.
+fran> look
+fran< garden
+fran< A small walled garden, with a gate to the south.
+fran< You see nothing here.
+fran> s
+fran> look
+fran< first room
+fran< A plain room with a doorway to the north.
+fran< You see Wizard, a brass lamp, an oak chest, Michelle and Sam here.

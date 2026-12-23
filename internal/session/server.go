@@ -63,6 +63,11 @@ type Server struct {
 	opt Options
 	log *log.Logger
 
+	// connMu makes logins and logouts happen one at a time, so that a
+	// player who reconnects at once never sees their logout land after
+	// their new login. It is taken before mu, never after it.
+	connMu sync.Mutex
+
 	mu        sync.Mutex
 	sessions  map[world.ObjID]*Session // the session of each connected player
 	conns     map[*Session]bool        // every open connection, logged in or not

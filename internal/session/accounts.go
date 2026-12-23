@@ -66,7 +66,7 @@ func CheckPlayerName(w *world.World, name string) string {
 	}
 	switch strings.ToLower(name) {
 	case "me", "here":
-		return fmt.Sprintf("%q cannot be a player's name, because the parser gives it a meaning of its own.", name)
+		return fmt.Sprintf("%q is a word the parser uses, so it cannot be a player's name.", name)
 	}
 	if FindPlayer(w, name) != world.Nothing {
 		return fmt.Sprintf("There is already a player named %s.", name)

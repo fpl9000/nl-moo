@@ -58,6 +58,15 @@ func (s *Server) loginCommands() string {
 // the player is shown the diagnostics recorded since they were last seen.
 // Either way the player reads "*** Connected ***" and a look at the room.
 func (s *Server) login(sess *Session, player world.ObjID) {
+	s.connMu.Lock()
+	locked := true
+	unlock := func() {
+		if locked {
+			s.connMu.Unlock()
+			locked = false
+		}
+	}
+	defer unlock()
 	now := s.opt.Now()
 	s.mu.Lock()
 	old := s.sessions[player]
@@ -75,6 +84,7 @@ func (s *Server) login(sess *Session, player world.ObjID) {
 	if old != nil {
 		old.replace()
 		s.log.Printf("session %s: %s (%v) connected, replacing the session from %s", sess.remote, name, player, old.remote)
+		unlock()
 		sess.tell("*** Connected ***")
 		sess.runLine("look")
 		return
@@ -105,6 +115,7 @@ func (s *Server) login(sess *Session, player world.ObjID) {
 	if err != nil {
 		s.log.Printf("session %s: recording the connection of %v: %v", sess.remote, player, err)
 	}
+	unlock()
 
 	sess.tell("*** Connected ***")
 	if older > 0 || len(diags) > 0 {
@@ -120,18 +131,16 @@ func (s *Server) login(sess *Session, player world.ObjID) {
 	sess.runLine("look")
 }
 
-// missedHeader introduces the diagnostics shown at login.
+// missedHeader introduces the diagnostics shown at login: "While you
+// were away, 12 diagnostics were recorded; here are the newest 10:".
 func missedHeader(shown, older int) string {
-	plural := func(n int, one, many string) string {
-		if n == 1 {
-			return one
-		}
-		return many
+	total := shown + older
+	h := fmt.Sprintf("While you were away, %d diagnostics were recorded", total)
+	if total == 1 {
+		h = "While you were away, 1 diagnostic was recorded"
 	}
-	h := fmt.Sprintf("While you were away, %d %s recorded about methods on objects you own",
-		shown+older, plural(shown+older, "diagnostic was", "diagnostics were"))
 	if older > 0 {
-		h += fmt.Sprintf("; here are the newest %d, and %d older %s not shown", shown, older, plural(older, "one is", "ones are"))
+		h += fmt.Sprintf("; here are the newest %d", shown)
 	}
 	return h + ":"
 }
@@ -158,6 +167,8 @@ func (s *Server) logout(sess *Session) {
 	if player == world.Nothing || replaced {
 		return
 	}
+	s.connMu.Lock()
+	defer s.connMu.Unlock()
 	s.mu.Lock()
 	if s.sessions[player] != sess {
 		s.mu.Unlock()

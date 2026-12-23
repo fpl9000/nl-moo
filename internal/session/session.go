@@ -185,7 +185,12 @@ func (s *Session) run() {
 				return
 			}
 			if s.command(line) {
-				return // quit
+				// quit: disconnect first, so that by the time the
+				// client reads the goodbye the player has gone home
+				// and last_seen is written.
+				s.srv.logout(s)
+				s.writeDirect("*** Disconnected ***")
+				return
 			}
 		case d := <-q.C:
 			s.deliver(d, q)
@@ -338,7 +343,7 @@ func (s *Session) atLogin(line string) bool {
 		s.connect(fields[1], fields[2])
 	case "create":
 		if !s.srv.opt.Config.OpenRegistration {
-			s.writeDirect("Players cannot create their own characters here. Ask a wizard to make one for you.")
+			s.writeDirect("You cannot create a player here. Ask a wizard to make one for you.")
 			return false
 		}
 		if len(fields) != 3 {
@@ -389,7 +394,7 @@ func (s *Session) create(name, pw string) {
 		return
 	}
 	if !s.srv.allowRegistration(s.remote) {
-		s.writeDirect("Too many players have been created from your address in the last hour. Try again later.")
+		s.writeDirect("Too many players were made from your address in the last hour. Try again later.")
 		return
 	}
 	hash, err := s.srv.opt.Hash(pw)
