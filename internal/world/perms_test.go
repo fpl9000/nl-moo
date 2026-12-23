@@ -10,6 +10,7 @@ package world
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -335,6 +336,7 @@ func TestSetFlagMatrix(t *testing.T) {
 		{FlagPlayer, wizardOnly},
 		{FlagWizard, wizardOnly},
 		{FlagFrozen, wizardOnly},
+		{FlagProgrammer, wizardOnly},
 		{FlagFertile, controller},
 		{FlagRoom, controller},
 		{FlagExit, controller},
@@ -349,8 +351,18 @@ func TestSetFlagMatrix(t *testing.T) {
 			})
 		}
 	}
-	// A player may not make itself a wizard, even though it owns itself.
+	// A player may not make itself a wizard or a programmer, even though
+	// it owns itself (§4.1).
 	expect(t, f.w.CheckSetFlag(f.owner, f.owner, FlagWizard), false)
+	expect(t, f.w.CheckSetFlag(f.owner, f.owner, FlagProgrammer), false)
+	// Only players may be programmers, as only players may be wizards.
+	if _, err := f.w.Create(Nothing, f.owner, "x", FlagProgrammer); !errors.Is(err, ErrBadFlags) {
+		t.Errorf("a programmer that is not a player: %v", err)
+	}
+	wantErr(t, f.w.SetFlags(thing, FlagProgrammer), ErrBadFlags)
+	if s := (FlagPlayer | FlagProgrammer).String(); !strings.Contains(s, "programmer") {
+		t.Errorf("String() = %q", s)
+	}
 	// Not a single defined flag.
 	for _, bad := range []ObjFlags{0, FlagRoom | FlagExit, 1 << 20} {
 		wantErr(t, f.w.CheckSetFlag(f.wiz, thing, bad), ErrBadFlags)

@@ -191,3 +191,15 @@ func TestSpeech(t *testing.T) {
 	must(t, f.w.Move(f.michelle, f.hall))
 	expect(t, f.do(t, f.fran, wh("hi", f.michelle)), mech.Refused, r(f.fran)+": Michelle is not here.")
 }
+
+// TestHasFlagProgrammer: has_flag(x, "programmer") reads the Programmer
+// flag that M6 adds (§4.1).
+func TestHasFlagProgrammer(t *testing.T) {
+	f := newFx(t)
+	f.method(t, f.lamp, f.wiz, "probe", "this none none", 0, `{"messages": ["caller"]}`,
+		`{"v": 1, "cases": [{"when": "has_flag(caller, 'programmer')", "result": "ok", "messages": [{"scope": "caller", "text": "yes"}]}], "else": {"result": "ok", "messages": [{"scope": "caller", "text": "no"}]}}`)
+	expect(t, f.do(t, f.fran, cmd{this: f.lamp, verb: "probe"}), mech.Done, r(f.fran)+": No")
+	o, _ := f.w.Object(f.fran)
+	must(t, f.w.SetFlags(f.fran, o.Flags|world.FlagProgrammer))
+	expect(t, f.do(t, f.fran, cmd{this: f.lamp, verb: "probe"}), mech.Done, r(f.fran)+": Yes")
+}
