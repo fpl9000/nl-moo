@@ -1,7 +1,8 @@
 # Continuous integration for nl-moo.
 #
-# Every push to main and every pull request runs the same checks on a Linux
-# runner and a Windows runner, as nl-moo-implementation-plan.md section 2
+# Every pull request, every push to main that changes the program or its
+# tests (see "What starts a run" below), and every release or milestone tag
+# runs the same checks on a Linux runner and a Windows runner, as nl-moo-implementation-plan.md section 2
 # describes: go vet, staticcheck, govulncheck, a build of the nl-moo binary,
 # and the full test suite. The only difference between the two runners is
 # that Linux runs the tests under Go's race detector (-race); on Windows the
@@ -14,17 +15,40 @@
 # test job above already builds and cross-compiles every PR on both systems.
 # Two jobs then publish the executables:
 #
-#   - "latest" runs on every push to main (every merged pull request). It
-#     moves a tag named "latest" to the pushed commit and refreshes a GitHub
-#     pre-release of the same name with the new executables, so the newest
-#     build can always be downloaded without anyone creating a tag. The
-#     workflow moves the tag itself, with its own token, because pushing a
-#     tag isn't possible from every place changes are made.
+#   - "latest" runs on every push to main that starts a run (every merged
+#     pull request that changes the program or its tests). It moves a tag
+#     named "latest" to the pushed commit and refreshes a GitHub pre-release
+#     of the same name with the new executables, so the newest build can
+#     always be downloaded without anyone creating a tag. A merge that only
+#     touches documentation starts no run, so "latest" stays on the last
+#     commit that changed the program; its executables are the same ones a
+#     rebuild would make. The workflow moves the tag itself, with its own
+#     token, because pushing a tag isn't possible from every place changes
+#     are made.
 #
 #   - "release" runs when the run was started by pushing a tag whose name
 #     starts with "v", "m" or "M" (a release such as v0.1.0, or a milestone
 #     such as m5 or Milestone-M5). It attaches the executables to a GitHub
 #     release named after the tag.
+#
+# What starts a run:
+#
+#   - Every pull request, whatever it changes, so every PR is tested.
+#
+#   - A push to main (a merged pull request) only when it changes a file the
+#     build or the tests read: the Go source under cmd/ and internal/ (which
+#     also holds the two files compiled in with go:embed,
+#     internal/bootstrap/bootstrap.json and internal/session/help/help.txt,
+#     and the fuzz seeds under internal/*/testdata/), go.mod and go.sum,
+#     testdata/ (the session transcripts the tests replay), and this file. A
+#     merge that changes only documentation, such as README.md, the plan or
+#     docs/decisions.md, runs nothing: the checks would pass exactly as they
+#     did on the PR, and the executables would be unchanged.
+#
+#   - A pushed release or milestone tag, whatever the tagged commit changed.
+#     GitHub doesn't evaluate path filters for tag pushes, so the paths list
+#     below never stops a tag's release run, even for a tag on a doc-only
+#     commit.
 
 name: CI
 
@@ -36,6 +60,20 @@ on:
     # "latest" tag matches none of them, and in any case a tag moved with
     # the workflow's own token (as the "latest" job does) never starts a run.
     tags: ["v*", "m*", "M*"]
+    # For a push to main, start a run only when the push changes one of these
+    # files; see "What starts a run" at the top of this file. When both
+    # branches and paths are given, a branch push must match both. Tag pushes
+    # ignore this list (GitHub doesn't evaluate path filters for tags), and
+    # pull requests have no filter at all. A file the build or tests start
+    # reading from somewhere else must be added here, or a change to it alone
+    # would merge untested on main.
+    paths:
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
+      - "testdata/**"
+      - ".github/workflows/ci.yml"
   pull_request:
 
 # Read-only access to the repository is all these jobs need.
@@ -139,8 +177,9 @@ jobs:
   # the Windows test job just tested.
   binaries:
     needs: test # build nothing from a commit whose checks failed
-    # Pushes to main and pushed tags (the only pushes that start a run), and
-    # never a pull request; see the note at the top of this file.
+    # Pushes to main that change the program, and pushed tags (the only
+    # pushes that start a run), and never a pull request; see the note at the
+    # top of this file.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     env:
@@ -263,7 +302,9 @@ jobs:
 
   # Keep a rolling "latest" pre-release up to date with main. This runs only
   # for a push to main, which is what merging a pull request does; pull
-  # request runs and tag pushes skip it. Like "release", it needs write
+  # request runs and tag pushes skip it. A doc-only merge starts no run at
+  # all (see the paths list at the top), so "latest" then stays on the last
+  # commit that changed the program. Like "release", it needs write
   # access to create the tag and the release.
   latest:
     needs: binaries
