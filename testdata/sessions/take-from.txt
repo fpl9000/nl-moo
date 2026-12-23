@@ -1,0 +1,80 @@
+# Taking things out of a container (design §4.5, "Taking things out"; plan
+# B34): "take lamp from chest" reaches the container's remove, because the
+# parser's reach does not include the chest's contents, while "take chest"
+# still reaches the take that the chest inherits from the generic thing.
+
+@player Fran secret
+@player Michelle secret2
+@login Fran secret
+@login Michelle secret2
+fran< Michelle has connected.
+
+fran> take lamp
+fran< You take the brass lamp.
+michelle< Fran takes the brass lamp.
+fran> put lamp in chest
+fran< The oak chest is closed.
+fran> open chest
+fran< You open the oak chest.
+fran< Inside you see nothing.
+michelle< Fran opens the oak chest.
+fran> put lamp in chest
+fran< You put the brass lamp in the oak chest.
+michelle< Fran puts the brass lamp in the oak chest.
+
+# The lamp is now out of reach: "take lamp" alone misses it.
+michelle> take lamp
+michelle< I see no lamp here.
+
+# Every preposition of the from group reaches remove.
+michelle> take the lamp from the chest
+michelle< You take the brass lamp from the oak chest.
+fran< Michelle takes the brass lamp from the oak chest.
+michelle> put lamp in chest
+michelle< You put the brass lamp in the oak chest.
+fran< Michelle puts the brass lamp in the oak chest.
+michelle> get lamp out of chest
+michelle< You take the brass lamp from the oak chest.
+fran< Michelle takes the brass lamp from the oak chest.
+michelle> put lamp in chest
+michelle< You put the brass lamp in the oak chest.
+fran< Michelle puts the brass lamp in the oak chest.
+michelle> remove lamp from inside chest
+michelle< You take the brass lamp from the oak chest.
+fran< Michelle takes the brass lamp from the oak chest.
+michelle> put lamp in chest
+michelle< You put the brass lamp in the oak chest.
+fran< Michelle puts the brass lamp in the oak chest.
+
+# A phrase naming nothing inside it, and a closed container.
+fran> take sword from chest
+fran< There is no sword in the oak chest.
+fran> take from chest
+fran< Take what from the oak chest?
+fran> close chest
+fran< You close the oak chest.
+michelle< Fran closes the oak chest.
+fran> take lamp from chest
+fran< The oak chest is closed.
+fran<.
+
+# "take chest" still takes the container itself, and with it the lamp.
+fran> take chest
+fran< You take the oak chest.
+michelle< Fran takes the oak chest.
+fran> open chest
+fran< You open the oak chest.
+fran< Inside you see a brass lamp.
+michelle< Fran opens the oak chest.
+fran> take lamp from chest
+fran< You take the brass lamp from the oak chest.
+michelle< Fran takes the brass lamp from the oak chest.
+
+# Out of reach of any thing at all, "take" is not a verb: no object in
+# Michelle's reach has a method of that name, so stage 1 misses the whole
+# line (design §9.1, step 2), and stage 2, which does not exist yet,
+# would get it.
+fran> north
+michelle< Fran leaves north.
+michelle> take lamp from chest
+michelle< I don't understand that.

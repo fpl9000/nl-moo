@@ -290,6 +290,9 @@ func (w *World) Create(parent ObjID, owner PlayerID, name string, flags ObjFlags
 	if flags.Has(FlagWizard) && !flags.Has(FlagPlayer) {
 		return Nothing, fmt.Errorf("%w: only players may be wizards", ErrBadFlags)
 	}
+	if flags.Has(FlagProgrammer) && !flags.Has(FlagPlayer) {
+		return Nothing, fmt.Errorf("%w: only players may be programmers", ErrBadFlags)
+	}
 	if parent != Nothing {
 		if _, err := w.live(parent); err != nil {
 			return Nothing, fmt.Errorf("parent: %w", err)
@@ -391,6 +394,9 @@ func (w *World) SetFlags(obj ObjID, flags ObjFlags) error {
 	}
 	if flags.Has(FlagWizard) && !flags.Has(FlagPlayer) {
 		return fmt.Errorf("%w: only players may be wizards", ErrBadFlags)
+	}
+	if flags.Has(FlagProgrammer) && !flags.Has(FlagPlayer) {
+		return fmt.Errorf("%w: only players may be programmers", ErrBadFlags)
 	}
 	if !canHoldPlayers(flags) {
 		for _, c := range o.Contents {

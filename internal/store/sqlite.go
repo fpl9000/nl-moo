@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/fpl9000/nl-moo/internal/world"
 
@@ -523,6 +524,31 @@ func (s *SQLite) EventsSince(ctx context.Context, after int64, limit int) ([]wor
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// RecipientEventsSince implements Store.
+func (s *SQLite) RecipientEventsSince(ctx context.Context, recipient world.ObjID, kind string, since time.Time, limit int) ([]world.Event, int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT seq, ts, kind, actor, room, recipient, payload FROM events
+		WHERE recipient = ? AND kind = ? ORDER BY seq DESC`, int64(recipient), kind)
+	if err != nil {
+		return nil, 0, fmt.Errorf("store: reading events: %w", err)
+	}
+	defer rows.Close()
+	next := func() (world.Event, bool, error) {
+		if !rows.Next() {
+			return world.Event{}, false, rows.Err()
+		}
+		var (
+			seq int64
+			r   eventRow
+		)
+		if err := rows.Scan(&seq, &r.TS, &r.Kind, &r.Actor, &r.Room, &r.Recipient, &r.Payload); err != nil {
+			return world.Event{}, false, err
+		}
+		e, err := rowToEvent(seq, r)
+		return e, err == nil, err
+	}
+	return newestSince(next, since, limit)
 }
 
 // rowToEvent converts an events row back to an Event.

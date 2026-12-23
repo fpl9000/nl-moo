@@ -9,13 +9,11 @@
 // behavior is written in natural language and interpreted by an LLM, while all
 // state changes are validated and committed by deterministic Go code.
 //
-// At milestone M3 it has two subcommands, besides printing its version:
+// It has three subcommands, besides printing its version:
 //
-//	nl-moo init <db>   create a new world database (design §12.1)
-//	nl-moo dump <db>   print a readable listing of a world's objects
-//
-// The server itself, "nl-moo serve <db>", arrives in later milestones (see
-// nl-moo-implementation-plan.md at the top of the repository).
+//	nl-moo init <db>                     create a new world database (design §12.1)
+//	nl-moo serve [-config <file>] <db>   serve a world to telnet players (§9, §14.4)
+//	nl-moo dump <db>                     print a readable listing of a world's objects
 //
 // Go note: a directory under cmd/ holding a "package main" with a main
 // function is the conventional layout for a Go executable. "go build
@@ -91,8 +89,9 @@ const (
 // usage is the overall usage text.
 const usage = `Usage:
   nl-moo [-version]
-  nl-moo init <db>    create a new world database
-  nl-moo dump <db>    list the objects of a world database
+  nl-moo init <db>                     create a new world database
+  nl-moo serve [-config <file>] <db>   serve a world to telnet players
+  nl-moo dump <db>                     list the objects of a world database
 
 Flags:
 `
@@ -135,13 +134,14 @@ func run(args []string, c *console) int {
 	// subcommand, and leaves it and everything after it in fs.Args().
 	if fs.NArg() == 0 {
 		fmt.Fprintln(c.stderr, versionString())
-		fmt.Fprintln(c.stderr, "nl-moo: the server is not implemented yet; this build can create a world (init) and list one (dump).")
 		fs.Usage()
 		return exitOK
 	}
 	switch cmd, rest := fs.Arg(0), fs.Args()[1:]; cmd {
 	case "init":
 		return runInit(rest, c)
+	case "serve":
+		return runServe(rest, c)
 	case "dump":
 		return runDump(rest, c)
 	default:
@@ -155,9 +155,23 @@ func run(args []string, c *console) int {
 // but -h works) followed by exactly one database path, and returns the
 // path, or the exit status to stop with.
 func dbArg(name, summary string, args []string, c *console) (string, int, bool) {
+	return dbArgWith(name, summary, args, c, nil)
+}
+
+// dbArgWith is dbArg for a subcommand with flags of its own, which flags
+// defines on the subcommand's FlagSet.
+func dbArgWith(name, summary string, args []string, c *console, flags func(fs *flag.FlagSet)) (string, int, bool) {
 	fs := flag.NewFlagSet("nl-moo "+name, flag.ContinueOnError)
 	fs.SetOutput(c.stderr)
+	if flags != nil {
+		flags(fs)
+	}
 	fs.Usage = func() {
+		if flags != nil {
+			fmt.Fprintf(fs.Output(), "Usage: nl-moo %s [flags] <db>\n\n%s\n\nFlags:\n", name, summary)
+			fs.PrintDefaults()
+			return
+		}
 		fmt.Fprintf(fs.Output(), "Usage: nl-moo %s <db>\n\n%s\n", name, summary)
 	}
 	if err := fs.Parse(args); err != nil {

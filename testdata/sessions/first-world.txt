@@ -1,0 +1,48 @@
+# The milestone of M6 (plan, "Done when"): two players connect, walk
+# between two rooms, take and give things, and see each other's actions,
+# with no LLM anywhere. The world is the bootstrap world with the demo
+# objects of "nl-moo init -demo": a garden north of the first room, and a
+# brass lamp and an oak chest in the first room.
+
+@player Fran secret
+@player Michelle secret2
+@login Fran secret
+@login Michelle secret2
+fran< Michelle has connected.
+
+fran> look
+fran< first room
+fran< A plain room with a doorway to the north.
+fran< You see Wizard, a brass lamp, an oak chest and Michelle here.
+fran<.
+
+fran> take lamp
+fran< You take the brass lamp.
+michelle< Fran takes the brass lamp.
+michelle<.
+
+fran> give lamp to Michelle
+fran< You give the brass lamp to Michelle.
+michelle< Fran gives the brass lamp to you.
+
+michelle> inventory
+michelle< You are carrying a brass lamp.
+
+michelle> "Thanks!
+michelle< You say, "Thanks!"
+fran< Michelle says, "Thanks!"
+
+fran> north
+fran<.
+michelle< Fran leaves north.
+fran> look
+fran< garden
+fran< A small walled garden, with a gate to the south.
+fran< You see nothing here.
+fran<.
+
+michelle> n
+fran< Michelle arrives from the south.
+michelle> :waves.
+michelle< Michelle waves.
+fran< Michelle waves.

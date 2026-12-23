@@ -67,7 +67,7 @@ func newM5(t *testing.T) *m5 {
 	must(t, err)
 	e, err := Start(loaded, Config{
 		Store: m.st, Clock: clock(), CheckInvariants: true,
-		Publish: func(ev []world.Event) { m.events = append(m.events, ev) },
+		Publish: func(ev []world.Event, _ *world.World) { m.events = append(m.events, ev) },
 		Rand:    func() float64 { return 0.5 },
 		NewID:   func() string { m.ids++; return fmt.Sprintf("x%03d", m.ids) },
 	})

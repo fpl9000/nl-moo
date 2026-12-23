@@ -389,7 +389,7 @@ func (w *World) CheckSetFlag(p PlayerID, obj ObjID, flag ObjFlags) error {
 		return err
 	}
 	switch flag {
-	case FlagPlayer, FlagWizard, FlagFrozen:
+	case FlagPlayer, FlagWizard, FlagFrozen, FlagProgrammer:
 		if w.IsWizard(p) {
 			return nil
 		}

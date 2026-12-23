@@ -107,6 +107,32 @@ func MatchObject(w *world.World, who world.ObjID, phrase string, opt MatchOption
 	return none
 }
 
+// MatchIn matches phrase by name and alias among the contents of where
+// only, as the rule function match(s, where) does (§4.5, "Functions"): an
+// exact name or alias first, then a prefix of one, and the same again
+// without a leading article. "me", "here", object numbers and $names are
+// not special here. compare, if not nil, is called once per object
+// compared. The result is Nothing for a where that is not live, for a phrase
+// that names nothing there, and, with Candidates set, for an ambiguous one.
+func MatchIn(w *world.World, where world.ObjID, phrase string, compare func()) MatchResult {
+	none := MatchResult{Obj: world.Nothing}
+	p := strings.Join(strings.Fields(phrase), " ")
+	o, ok := w.Object(where)
+	if !ok || p == "" {
+		return none
+	}
+	if r := matchNames(w, o.Contents, p, compare); r.Obj != world.Nothing || r.Ambiguous() {
+		return r
+	}
+	lower := strings.ToLower(p)
+	for _, a := range articles {
+		if strings.HasPrefix(lower, a) && len(p) > len(a) {
+			return matchNames(w, o.Contents, p[len(a):], compare)
+		}
+	}
+	return none
+}
+
 // reachOf returns what who can reach: its inventory, then the contents of
 // its location, in that order and without repeats.
 func reachOf(w *world.World, me *world.Object) []world.ObjID {

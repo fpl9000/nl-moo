@@ -68,8 +68,41 @@ type Store interface {
 	// EventsSince returns at most limit events whose Seq is greater than
 	// after, in order.
 	EventsSince(ctx context.Context, after int64, limit int) ([]world.Event, error)
+	// RecipientEventsSince returns the events of the given kind addressed
+	// to recipient whose time is after since, the newest limit of them in
+	// order, oldest first, and how many older ones it left out. It is how
+	// a player who connects is shown the diagnostics recorded since they
+	// were last seen (§7.4, "Diagnostics"; plan M6).
+	RecipientEventsSince(ctx context.Context, recipient world.ObjID, kind string, since time.Time, limit int) (events []world.Event, older int, err error)
 	// Close releases the store.
 	Close() error
+}
+
+// newestSince is RecipientEventsSince's selection, shared by the two
+// stores: rows arrive newest first, and the walk stops at the first one not
+// after since, because sequence numbers and times rise together.
+func newestSince(next func() (world.Event, bool, error), since time.Time, limit int) ([]world.Event, int, error) {
+	var keep []world.Event
+	older := 0
+	for {
+		e, ok, err := next()
+		if err != nil {
+			return nil, 0, err
+		}
+		if !ok || !e.Time.After(since) {
+			break
+		}
+		if len(keep) < limit {
+			keep = append(keep, e)
+		} else {
+			older++
+		}
+	}
+	// Oldest first, as the player reads them.
+	for i, j := 0, len(keep)-1; i < j; i, j = i+1, j-1 {
+		keep[i], keep[j] = keep[j], keep[i]
+	}
+	return keep, older, nil
 }
 
 // Errors the stores return, for errors.Is.

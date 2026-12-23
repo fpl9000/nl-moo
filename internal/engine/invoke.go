@@ -58,6 +58,9 @@ type InvokeRequest struct {
 	Iobj   world.ObjID
 	Prep   *string
 	Args   map[string]json.RawMessage
+	// Definer is the object defining the method the parser chose, when it
+	// is an ancestor of This (mech.Request.Definer); zero otherwise.
+	Definer world.ObjID
 	// Typed marks a command a player typed (§9.1): RunsAs: player then
 	// takes effect, and a fizzle goes to Caller.
 	Typed bool
@@ -98,6 +101,41 @@ func (e *Engine) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResult, 
 	return o.res, o.err
 }
 
+// Dispatch runs a typed command on the writer goroutine in one step: it
+// calls resolve with the current world, and if resolve returns a request,
+// invokes it there and then, as Invoke does, with no write in between. This
+// is how the parser matches names "in the same step that starts the method"
+// (§9.1, "When names are matched"), so two players typing "take lamp" at
+// once cannot both reach the same lamp. A nil request means resolve
+// answered the line itself, and Dispatch returns a nil result. resolve must
+// not change the world, block, or call back into the engine.
+func (e *Engine) Dispatch(ctx context.Context, resolve func(w *world.World) *InvokeRequest) (*InvokeResult, error) {
+	v, err := e.submit(ctx, func() any {
+		req, err := safeResolve(resolve, e.cur.Load().World)
+		if err != nil || req == nil {
+			return invokeOutcome{err: err}
+		}
+		res, err := e.invoke(*req)
+		return invokeOutcome{res, err}
+	})
+	if err != nil {
+		return nil, err
+	}
+	o := v.(invokeOutcome)
+	return o.res, o.err
+}
+
+// safeResolve calls resolve, turning a panic into an error, so that a bug
+// in the parser cannot stop the writer goroutine (as Do's runTx does).
+func safeResolve(resolve func(w *world.World) *InvokeRequest, w *world.World) (req *InvokeRequest, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			req, err = nil, fmt.Errorf("%w: %v", ErrPanic, r)
+		}
+	}()
+	return resolve(w), nil
+}
+
 type invokeOutcome struct {
 	res *InvokeResult
 	err error
@@ -109,7 +147,7 @@ func (e *Engine) invoke(req InvokeRequest) (*InvokeResult, error) {
 	r := mech.Invoke(mech.Request{
 		World: cur.World, This: req.This, Method: req.Method, Caller: req.Caller,
 		Dobj: req.Dobj, Iobj: req.Iobj, Prep: req.Prep, Args: req.Args, Typed: req.Typed,
-		Rand: e.cfg.Rand,
+		Definer: req.Definer, Rand: e.cfg.Rand,
 	})
 	out := &InvokeResult{Result: r, Snapshot: cur}
 	if r.Status == mech.NeedsInference {

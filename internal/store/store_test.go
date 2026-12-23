@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -548,4 +549,53 @@ func must(t *testing.T, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// TestRecipientEventsSince: the diagnostics a player missed (§7.4), the
+// newest few of them, oldest first, with a count of the rest, and only
+// those addressed to that player, of that kind, after the given time.
+func TestRecipientEventsSince(t *testing.T) {
+	forEachStore(t, func(t *testing.T, s testStore) {
+		ctx := context.Background()
+		w := sample(t)
+		must(t, s.Commit(ctx, initTx(w)))
+		diag := func(to world.ObjID, kind, text string, at time.Time) world.Event {
+			return world.Event{Kind: kind, Time: at, Actor: world.Nothing, Room: world.Nothing, Recipient: to,
+				Payload: world.JSONValue(`{"text": "` + text + `"}`)}
+		}
+		var evs []world.Event
+		for i := 0; i < 6; i++ {
+			at := when.Add(time.Duration(i) * time.Minute)
+			evs = append(evs, diag(15, "diagnostic", fmt.Sprintf("d%d", i), at),
+				diag(2, "diagnostic", "not Fran's", at), diag(15, "message", "not a diagnostic", at))
+		}
+		tx := &world.CommittedTx{Time: when, SavedBy: world.Nothing, NextID: w.NextID(), Events: evs}
+		must(t, s.Commit(ctx, tx))
+
+		texts := func(evs []world.Event) string {
+			var out []string
+			for _, e := range evs {
+				out = append(out, string(e.Payload))
+			}
+			return strings.Join(out, " ")
+		}
+		// After minute 1: d2 to d5; the newest three, and one older.
+		got, older, err := s.RecipientEventsSince(ctx, 15, "diagnostic", when.Add(time.Minute), 3)
+		must(t, err)
+		if texts(got) != `{"text":"d3"} {"text":"d4"} {"text":"d5"}` || older != 1 {
+			t.Errorf("got %s and %d older", texts(got), older)
+		}
+		// From the start of time: all six, none older.
+		got, older, err = s.RecipientEventsSince(ctx, 15, "diagnostic", time.Time{}, 10)
+		must(t, err)
+		if len(got) != 6 || older != 0 {
+			t.Errorf("all: %d and %d older", len(got), older)
+		}
+		// After the last: none.
+		got, older, err = s.RecipientEventsSince(ctx, 15, "diagnostic", when.Add(time.Hour), 10)
+		must(t, err)
+		if len(got) != 0 || older != 0 {
+			t.Errorf("none: %d and %d older", len(got), older)
+		}
+	})
 }

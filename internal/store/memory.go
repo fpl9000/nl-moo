@@ -13,6 +13,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/fpl9000/nl-moo/internal/world"
 )
@@ -284,6 +285,26 @@ func (m *Memory) EventsSince(ctx context.Context, after int64, limit int) ([]wor
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// RecipientEventsSince implements Store.
+func (m *Memory) RecipientEventsSince(ctx context.Context, recipient world.ObjID, kind string, since time.Time, limit int) ([]world.Event, int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i := len(m.t.events)
+	next := func() (world.Event, bool, error) {
+		for i > 0 {
+			i--
+			r := m.t.events[i]
+			if r.Kind != kind || r.Recipient == nil || *r.Recipient != int64(recipient) {
+				continue
+			}
+			e, err := rowToEvent(int64(i+1), r)
+			return e, err == nil, err
+		}
+		return world.Event{}, false, nil
+	}
+	return newestSince(next, since, limit)
 }
 
 // Close does nothing; it is here to satisfy Store.

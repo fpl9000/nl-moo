@@ -1,0 +1,450 @@
+// Copyright (C) 2026 Francis Litterio
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by the
+// Free Software Foundation, either version 3 of the License, or (at your
+// option) any later version. See the LICENSE file for the full text.
+
+package session
+
+import (
+	"encoding/json"
+	"net"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fpl9000/nl-moo/internal/bus"
+	"github.com/fpl9000/nl-moo/internal/engine"
+	"github.com/fpl9000/nl-moo/internal/mech"
+	"github.com/fpl9000/nl-moo/internal/parser"
+	"github.com/fpl9000/nl-moo/internal/telnet"
+	"github.com/fpl9000/nl-moo/internal/world"
+)
+
+// Event kinds the session layer writes (§10, item 1). The others come from
+// internal/engine.
+const (
+	EventConnected    = "connected"
+	EventDisconnected = "disconnected"
+	EventFlagSet      = "flag_set"
+)
+
+// writeTimeout bounds one write to a client, so a client that stops
+// reading cannot hold its session forever.
+const writeTimeout = 30 * time.Second
+
+// defaultWidth is the wrap width with no report from the client and no
+// @option width= (§9.2, "Window size sets the default wrap width").
+const defaultWidth = 80
+
+// Session is one connection, before and after its player connects.
+type Session struct {
+	srv    *Server
+	conn   net.Conn
+	remote string // the client's network address, without the port
+
+	wmu sync.Mutex // serializes writes to conn
+
+	mu          sync.Mutex
+	player      world.ObjID // Nothing until connected
+	queue       *bus.Queue
+	replaced    bool // another connection took over the player (§9.2)
+	connectedAt time.Time
+	lastInput   time.Time
+	nawsWidth   int // the width the client reported, 0 if none
+	optWidth    int // the width set with @option width=, 0 if none
+	colour      bool
+
+	// pending is a disambiguation prompt waiting for an answer (§9.1, step
+	// 4). Only the session goroutine touches it.
+	pending *parser.Pending
+
+	done      chan struct{} // closed by close
+	closeOnce sync.Once
+}
+
+func newSession(srv *Server, conn net.Conn) *Session {
+	remote := conn.RemoteAddr().String()
+	if host, _, err := net.SplitHostPort(remote); err == nil {
+		remote = host
+	}
+	return &Session{srv: srv, conn: conn, remote: remote, player: world.Nothing, done: make(chan struct{})}
+}
+
+// close ends the session: its connection closes, which ends its reader, and
+// its loop stops.
+func (s *Session) close() {
+	s.closeOnce.Do(func() {
+		close(s.done)
+		s.conn.Close()
+	})
+}
+
+// replace is called on a session whose player has connected again
+// elsewhere: it reads "Connected from elsewhere." and is closed, without
+// the notices or the trip home of a real disconnection (§9.2, "One session
+// per player").
+func (s *Session) replace() {
+	s.mu.Lock()
+	s.replaced = true
+	s.mu.Unlock()
+	s.writeDirect("Connected from elsewhere.")
+	s.close()
+}
+
+// times returns when the player connected and last typed something.
+func (s *Session) times() (connected, lastInput time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.connectedAt, s.lastInput
+}
+
+// width is the session's wrap width: @option width= wins, then the
+// client's report, then 80 columns.
+func (s *Session) width() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case s.optWidth > 0:
+		return s.optWidth
+	case s.nawsWidth > 0:
+		return s.nawsWidth
+	}
+	return defaultWidth
+}
+
+// writeRaw writes bytes to the client, closing the session on an error.
+func (s *Session) writeRaw(b []byte) {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	s.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+	if _, err := s.conn.Write(b); err != nil {
+		go s.close() // not under wmu: close takes no locks, but keep it simple
+	}
+}
+
+// writeDirect writes text straight to the connection, wrapped, with CR LF
+// line ends. It is for text that belongs to this connection rather than to
+// the player: everything before login, and the last words of a session.
+func (s *Session) writeDirect(text string) {
+	s.writeRaw(telnet.Encode(wrap(text, s.width()) + "\n"))
+}
+
+// tell sends a line to the session's player through the player's queue, so
+// that a session that replaces this one gets it too, or straight to the
+// connection before login. Nothing told is logged.
+func (s *Session) tell(text string) {
+	s.mu.Lock()
+	p := s.player
+	s.mu.Unlock()
+	if p == world.Nothing {
+		s.writeDirect(text)
+		return
+	}
+	s.srv.opt.Bus.Tell(p, text)
+}
+
+// run is the session goroutine.
+func (s *Session) run() {
+	defer s.srv.forget(s)
+	defer s.close()
+	s.srv.log.Printf("connection from %s", s.remote)
+
+	lines := make(chan string, 16)
+	go s.read(lines)
+
+	s.writeRaw(telnet.Greeting())
+	s.writeDirect(s.srv.banner())
+
+	// Before login: only connect, create, quit and help (§9.3).
+	for s.currentPlayer() == world.Nothing {
+		select {
+		case <-s.done:
+			return
+		case line, ok := <-lines:
+			if !ok {
+				return
+			}
+			if s.atLogin(line) {
+				return // quit
+			}
+		}
+	}
+
+	s.mu.Lock()
+	q := s.queue
+	s.mu.Unlock()
+	defer s.srv.logout(s)
+	for {
+		select {
+		case <-s.done:
+			return
+		case line, ok := <-lines:
+			if !ok {
+				return
+			}
+			if s.command(line) {
+				// quit: disconnect first, so that by the time the
+				// client reads the goodbye the player has gone home
+				// and last_seen is written.
+				s.srv.logout(s)
+				s.writeDirect("*** Disconnected ***")
+				return
+			}
+		case d := <-q.C:
+			s.deliver(d, q)
+		}
+	}
+}
+
+// read is the reader goroutine: it turns the connection's bytes into lines
+// (internal/telnet) and passes them to the session goroutine, closing lines
+// at the end of the connection.
+func (s *Session) read(lines chan<- string) {
+	defer close(lines)
+	r := telnet.NewReader(s.conn, s.writeRaw, func(w, h int) {
+		if w > 0 { // 0 means the client does not know its width (§9.2)
+			s.mu.Lock()
+			s.nawsWidth = w
+			s.mu.Unlock()
+		}
+	})
+	for {
+		l, err := r.ReadLine()
+		if err != nil {
+			return
+		}
+		select {
+		case lines <- l:
+		case <-s.done:
+			return
+		}
+	}
+}
+
+// currentPlayer is the connected player, or Nothing.
+func (s *Session) currentPlayer() world.ObjID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.player
+}
+
+// deliver writes one delivery from the player's queue.
+func (s *Session) deliver(d bus.Delivery, q *bus.Queue) {
+	if n := q.TakeDropped(); n > 0 {
+		s.writeDirect(sprintf("[%d lines of output were lost because they arrived faster than they could be sent.]", n))
+	}
+	text := d.Text
+	if d.Event != nil && d.Event.Kind == engine.EventDiagnostic {
+		text = "[diagnostic] " + text
+	}
+	if strings.TrimSpace(text) == "" {
+		return // a data event, such as moved, which no telnet player reads as text (§10)
+	}
+	s.writeDirect(text)
+}
+
+// touch records input, for who's idle time.
+func (s *Session) touch() {
+	now := s.srv.opt.Now()
+	s.mu.Lock()
+	s.lastInput = now
+	s.mu.Unlock()
+}
+
+// command handles one line from a connected player. It returns true when
+// the player quits.
+func (s *Session) command(line string) bool {
+	s.touch()
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return false
+	}
+	// Built-in commands come first (§9.1): the first word, without regard
+	// to case, against the built-ins' names. A built-in handles the line
+	// even when it rejects its arguments, and the line never reaches a
+	// method.
+	first, rest, _ := strings.Cut(line, " ")
+	if b, ok := builtins[strings.ToLower(first)]; ok {
+		s.pending = nil
+		return b(s, strings.TrimSpace(rest))
+	}
+	s.runLine(line)
+	return false
+}
+
+// runLine runs a line through the parser and, when it finds a method, the
+// method, in one step on the writer goroutine (engine.Dispatch). A line
+// that answers a disambiguation prompt is matched as an answer first.
+func (s *Session) runLine(line string) {
+	p := s.currentPlayer()
+	pending := s.pending
+	s.pending = nil
+	var pr parser.Result
+	res, err := s.srv.opt.Engine.Dispatch(s.srv.ctx(), func(w *world.World) *engine.InvokeRequest {
+		ok := false
+		if pending != nil {
+			pr, ok = parser.Answer(w, p, pending, line)
+		}
+		if !ok {
+			pr = parser.Parse(w, p, line)
+		}
+		if pr.Cmd == nil {
+			return nil
+		}
+		c := pr.Cmd
+		args := map[string]json.RawMessage{}
+		for k, v := range c.Args {
+			b, _ := json.Marshal(v)
+			args[k] = b
+		}
+		return &engine.InvokeRequest{
+			This: c.This, Definer: c.Definer, Method: c.Method, Caller: p,
+			Dobj: c.Dobj, Iobj: c.Iobj, Prep: c.Prep, Args: args, Typed: true, Actor: p,
+		}
+	})
+	if err != nil {
+		s.srv.fail(s, "running a command", err)
+		return
+	}
+	if res == nil {
+		switch {
+		case pr.Ask != nil:
+			s.pending = pr.Ask
+			s.tell(pr.Prompt)
+		case pr.Reply != "":
+			s.tell(pr.Reply)
+		}
+		return
+	}
+	if res.Status == mech.NeedsInference {
+		// The tree reached a natural-language method, which needs the
+		// interpreter that M8 adds. Until then the player reads the
+		// object's fizzle_msg, as for any method that cannot run.
+		s.tell(mech.RenderFizzle(res.Snapshot.World, pr.Cmd.This, p))
+	}
+}
+
+// atLogin handles a line typed before login: connect, create, quit and
+// help, and nothing else (§9.3, "Built-ins without @"). It returns true on
+// quit.
+func (s *Session) atLogin(line string) bool {
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return false
+	}
+	switch strings.ToLower(fields[0]) {
+	case "connect":
+		if len(fields) != 3 {
+			s.writeDirect("Usage: connect <name> <password>")
+			return false
+		}
+		s.connect(fields[1], fields[2])
+	case "create":
+		if !s.srv.opt.Config.OpenRegistration {
+			s.writeDirect("You cannot create a player here. Ask a wizard to make one for you.")
+			return false
+		}
+		if len(fields) != 3 {
+			s.writeDirect("Usage: create <name> <password>")
+			return false
+		}
+		s.create(fields[1], fields[2])
+	case "quit":
+		s.writeDirect("*** Disconnected ***")
+		return true
+	case "help":
+		s.writeDirect(helpText(strings.Join(fields[1:], " ")))
+	default:
+		s.writeDirect(s.srv.loginCommands())
+	}
+	return false
+}
+
+// badLogin is LambdaMOO's reply to a failed connect, which does not say
+// whether the name or the password was wrong.
+const badLogin = "Either that player does not exist, or has a different password."
+
+// connect handles "connect <name> <password>".
+func (s *Session) connect(name, pw string) {
+	w := s.srv.opt.Engine.Snapshot().World
+	p := FindPlayer(w, name)
+	acct, ok := w.Account(p)
+	if p == world.Nothing || !ok {
+		s.writeDirect(badLogin)
+		return
+	}
+	good, err := s.srv.opt.Verify(pw, acct.PwHash)
+	if err != nil {
+		s.srv.log.Printf("session %s: checking the password of %v: %v", s.remote, p, err)
+	}
+	if !good {
+		s.srv.log.Printf("session %s: failed connect as %s", s.remote, nameOf(w, p))
+		s.writeDirect(badLogin)
+		return
+	}
+	s.srv.login(s, p)
+}
+
+// create handles "create <name> <password>" with open registration on.
+func (s *Session) create(name, pw string) {
+	if why := CheckPlayerName(s.srv.opt.Engine.Snapshot().World, name); why != "" {
+		s.writeDirect(why)
+		return
+	}
+	if !s.srv.allowRegistration(s.remote) {
+		s.writeDirect("Too many players were made from your address in the last hour. Try again later.")
+		return
+	}
+	hash, err := s.srv.opt.Hash(pw)
+	if err != nil {
+		s.srv.fail(s, "hashing a password", err)
+		return
+	}
+	var id world.ObjID
+	why := ""
+	_, err = s.srv.opt.Engine.Do(s.srv.ctx(), func(w *world.World) (engine.Change, error) {
+		if why = CheckPlayerName(w, name); why != "" {
+			return engine.Change{}, nil
+		}
+		var err error
+		if id, err = NewPlayer(w, name, hash, s.srv.opt.Config.DefaultQuota); err != nil {
+			return engine.Change{}, err
+		}
+		return engine.Change{Events: []world.Event{createdEvent(id, w, id)}, SavedBy: id}, nil
+	})
+	switch {
+	case err != nil:
+		s.srv.fail(s, "creating a player", err)
+	case why != "":
+		s.writeDirect(why)
+	default:
+		s.srv.log.Printf("session %s: created player %s (%v) by open registration", s.remote, name, id)
+		s.srv.login(s, id)
+	}
+}
+
+// createdEvent is the object_created event of a new player (§10, item 1),
+// with no audience, as for every new object (M4's choice).
+func createdEvent(id world.ObjID, w *world.World, actor world.ObjID) world.Event {
+	o, _ := w.Object(id)
+	b, _ := json.Marshal(map[string]any{
+		"object": id.String(), "parent": o.Parent.String(), "owner": o.Owner.String(), "name": o.Name,
+	})
+	return world.Event{Kind: engine.EventObjectCreated, Actor: actor, Room: world.Nothing, Recipient: world.Nothing, Payload: b}
+}
+
+// noticeEvent is an engine notice in a room (§10, item 4), such as "Fran
+// has connected.", heard by everyone there but exclude.
+func noticeEvent(kind string, w *world.World, player, room world.ObjID, tmpl string, exclude ...world.ObjID) world.Event {
+	ex := []string{}
+	for _, x := range exclude {
+		ex = append(ex, x.String())
+	}
+	b, _ := json.Marshal(map[string]any{
+		"text": mech.RenderNotice(w, tmpl, player, world.Nothing), "exclude": ex, "personal": []string{},
+		"player": player.String(),
+	})
+	return world.Event{Kind: kind, Actor: player, Room: room, Recipient: world.Nothing, Payload: b}
+}

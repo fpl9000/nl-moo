@@ -45,6 +45,12 @@ const (
 	// "flagged as a vehicle", but §4.1's flag list omits such a flag, so M1
 	// adds it here (recorded in docs/decisions.md).
 	FlagVehicle
+	// FlagProgrammer marks a player whom a wizard trusts to write methods,
+	// as LambdaMOO's programmer bit did (§4.1, decided Dec 20, 2026). It is
+	// clear on every new player, and only wizards set or clear it, with
+	// @programmer and @unprogrammer (§9.2). Only players may carry it. It
+	// takes bit 7, after Vehicle, as docs/decisions.md planned at M3.
+	FlagProgrammer
 )
 
 // flagNames gives each flag a lower-case name for String. The order is the
@@ -60,10 +66,11 @@ var flagNames = []struct {
 	{FlagFertile, "fertile"},
 	{FlagFrozen, "frozen"},
 	{FlagVehicle, "vehicle"},
+	{FlagProgrammer, "programmer"},
 }
 
 // allFlags is every defined flag ORed together, used to reject unknown bits.
-const allFlags = FlagPlayer | FlagRoom | FlagExit | FlagWizard | FlagFertile | FlagFrozen | FlagVehicle
+const allFlags = FlagPlayer | FlagRoom | FlagExit | FlagWizard | FlagFertile | FlagFrozen | FlagVehicle | FlagProgrammer
 
 // Has reports whether every flag in want is set in f. With a single flag as
 // the argument, that is simply "is this flag set".

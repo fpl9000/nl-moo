@@ -1,0 +1,49 @@
+# One session per player (design §9.2, decided Dec 21, 2026): connecting
+# again replaces the old session, which reads "Connected from elsewhere."
+# and is closed, with no notice to anyone else and no trip home, and the new
+# session takes over the player's output.
+
+@player Fran secret
+@player Michelle secret2
+@login Fran secret
+@login Michelle secret2
+fran< Michelle has connected.
+fran> north
+michelle< Fran leaves north.
+
+@login laptop Fran secret
+fran< Connected from elsewhere.
+fran<closed
+michelle<.
+
+# Output for Fran now reaches the new session.
+michelle> page Fran are you there?
+michelle< You page Fran.
+laptop< Michelle pages, "are you there?"
+
+# Fran was not sent home: still in the garden.
+laptop> look
+laptop< garden
+laptop< A small walled garden, with a gate to the south.
+laptop< You see nothing here.
+laptop> who
+laptop<~ ^Player
+laptop<~ ^Fran
+laptop<~ ^Michelle
+laptop< 2 players are connected.
+
+# A dropped connection is a disconnection, like quit: the room hears it,
+# and the engine sends the player home.
+michelle> north
+laptop< Michelle arrives from the south.
+@hangup laptop
+michelle< Fran has disconnected.
+michelle> look
+michelle< garden
+michelle< A small walled garden, with a gate to the south.
+michelle< You see nothing here.
+michelle> s
+michelle> look
+michelle< first room
+michelle< A plain room with a doorway to the north.
+michelle< You see Wizard, a brass lamp, an oak chest and Fran here.

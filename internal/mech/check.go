@@ -239,7 +239,13 @@ func (ck *checker) effect(e *EffectTmpl, inThen bool) error {
 	switch e.Op {
 	case contract.OpMove:
 		for _, mr := range ck.c.Moves {
-			if !covers(mr.Object, e.Obj) {
+			// A computed object (obj_expr) is covered only by a MoveRule
+			// for the wildcard * (§4.5, "Computed names").
+			if e.ObjExpr != nil {
+				if mr.Object.Root != contract.RootWildcard {
+					continue
+				}
+			} else if !covers(mr.Object, e.Obj) {
 				continue
 			}
 			for _, to := range mr.To {
@@ -248,7 +254,11 @@ func (ck *checker) effect(e *EffectTmpl, inThen bool) error {
 				}
 			}
 		}
-		return fmt.Errorf("%s: the contract has no move of %s to %s (§4.5, \"Save-time checks\")", e.where, e.Obj.Text, e.To.Text)
+		what := "obj_expr (which needs a move rule for *)"
+		if e.Obj != nil {
+			what = e.Obj.Text
+		}
+		return fmt.Errorf("%s: the contract has no move of %s to %s (§4.5, \"Save-time checks\")", e.where, what, e.To.Text)
 	case contract.OpSetProp:
 		return ck.setProp(e)
 	case contract.OpCreate:

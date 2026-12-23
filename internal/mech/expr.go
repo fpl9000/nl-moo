@@ -134,7 +134,7 @@ var funcs = map[string]arity{
 	"with_flag": {2, 2}, "without_flag": {2, 2}, "min": {2, 2}, "max": {2, 2},
 	"random": {1, 1}, "list": {0, -1}, "dict": {0, -1}, "split": {2, 2},
 	"at": {2, 2}, "trim": {1, 1}, "lower": {1, 1}, "is_json": {1, 1},
-	"parse_json": {1, 1}, "match": {1, 1}, "id": {1, 1},
+	"parse_json": {1, 1}, "match": {1, 2}, "id": {1, 1},
 }
 
 // textFuncs are the text functions of §4.5, "Templates", valid only at the

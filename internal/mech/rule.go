@@ -72,7 +72,7 @@ type EffectTmpl struct {
 	Op string
 
 	Obj      *contract.Selector // set_prop, move, call: the object
-	ObjExpr  *Expr              // set_prop: a computed object instead
+	ObjExpr  *Expr              // set_prop, move: a computed object instead
 	Prop     string             // set_prop: a literal property name...
 	PropExpr *Expr              // ...or a computed one
 	Value    json.RawMessage    // set_prop: a literal value (may be null)...
@@ -248,7 +248,7 @@ func countBlock(effects []*EffectTmpl, msgs []*MessageTmpl, ne, nc, nm *int) {
 // opFields lists the fields each op allows, "op" included (§4.5).
 var opFields = map[string][]string{
 	contract.OpSetProp: {"op", "obj", "obj_expr", "prop", "prop_expr", "value", "expr"},
-	contract.OpMove:    {"op", "obj", "to"},
+	contract.OpMove:    {"op", "obj", "obj_expr", "to"},
 	contract.OpCall:    {"op", "obj", "method", "args", "then"},
 	contract.OpCreate:  {"op", "ref", "parent", "name", "name_expr", "owner"},
 }
@@ -329,7 +329,17 @@ func parseEffect(raw json.RawMessage, where string, depth int) (*EffectTmpl, err
 			return nil, err
 		}
 	case contract.OpMove:
-		if e.Obj, err = f.requiredSelector("obj"); err != nil {
+		// A move names its object with a selector or, in a wizard-owned
+		// rule whose contract has a MoveRule for *, computes it with
+		// obj_expr (§4.5, "Computed names", added Dec 22, 2026).
+		if err := exactlyOne("obj", "obj_expr"); err != nil {
+			return nil, err
+		}
+		if f.has("obj") {
+			if e.Obj, err = f.selector("obj"); err != nil {
+				return nil, err
+			}
+		} else if e.ObjExpr, err = f.expr("obj_expr", true, false); err != nil {
 			return nil, err
 		}
 		if e.To, err = f.requiredSelector("to"); err != nil {

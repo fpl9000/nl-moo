@@ -35,8 +35,8 @@ func TestShippedMethodBits(t *testing.T) {
 			}
 		}
 	}
-	if n != 17 {
-		t.Errorf("%d shipped methods, want 17", n)
+	if n != 21 {
+		t.Errorf("%d shipped methods, want 21", n)
 	}
 	f.method(t, f.lamp, f.fran, "rub", "this none none", 0, `{}`, `{"v": 1, "cases": [], "else": {"result": "ok"}}`)
 	m, _, err := f.w.LookupMethod(f.lamp, "rub")

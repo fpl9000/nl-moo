@@ -6,7 +6,7 @@ NL-MOO is a LambdaMOO-inspired virtual world. Players connect over telnet, walk 
 
 ## Status
 
-This repository is at milestone **M5**: the in-memory object model in `internal/world` (objects, properties, methods as data, inheritance lookup, the permission rules, the engine invariants and property schemas); in `internal/contract` the effect contracts, the selector language, the effects document and the validator that checks every document against its method's contract and the world's permission rules before anything changes; persistence: `internal/store` writes the world through to a SQLite database (pure Go, no C compiler needed) and loads it back at boot, and `internal/bootstrap` holds the starting world, objects `#0` to `#14`; and now `internal/engine`, the single writer through which every change flows, with lock-free snapshots for readers, per-property version stamps, and the freshness check and atomic commit of each effects document; and now `internal/mech`, which runs mechanical methods: rules of guards, effects and message templates, with calls between methods, `accept` on moves, and the starting world's commands (`look`, `examine`, `inventory`, `take`, `drop`, `give`, `put`, `open`, `close`, `lock`, `unlock` and `go`). The `nl-moo` binary can create a world and list one, and continuous integration runs on Linux and Windows and builds downloadable 64-bit executables for both. There is no server yet. The milestones that build it are listed in the plan below.
+This repository is at milestone **M6**: the first playable world. `nl-moo serve` runs the server, and players connect with any telnet client, log in, walk between rooms, take, drop, give and put things, take them out of containers, open, close, lock and unlock them, and talk (`say`, `emote`, `whisper`, `page`), with no LLM anywhere: every command so far is a mechanical method or a built-in. Wizards make players and hand out the wizard and programmer flags. Underneath are the object model and permission rules (`internal/world`), effect contracts and the validator (`internal/contract`), SQLite persistence (`internal/store`, pure Go), the starting world (`internal/bootstrap`), the single-writer engine (`internal/engine`), mechanical methods (`internal/mech`), and now the stage-1 parser (`internal/parser`), the telnet layer (`internal/telnet`), the event bus (`internal/bus`), sessions and built-in commands (`internal/session`), and `nl-moo.toml` (`internal/config`). Continuous integration runs on Linux and Windows and builds downloadable 64-bit executables for both. Building from inside the world (`@dig`, `@create` and the rest) is the next milestone, M7, and natural-language methods follow from M8 on.
 
 ## Documents
 
@@ -43,6 +43,25 @@ On Windows the binary is `nl-moo.exe`, run as `.\nl-moo.exe -version` in PowerSh
 ```
 
 `nl-moo init` creates a new world database holding the starting objects `#0` to `#14` and sets the password of the first wizard, `Wizard` (`#2`). Run from a terminal, it asks for the password twice without showing it; run any other way, such as from a script, it makes up a random password and prints it once. Only a hash of the password is stored. `nl-moo dump` prints a readable listing of a world's objects, properties, methods and players without changing anything, which is handy for checking a world without opening it in `sqlite3`.
+
+`nl-moo init -demo world.db` also adds a little to play with before the building commands exist: a garden north of the first room, the exits `north` (`n`) and `south` (`s`), a brass lamp and an oak chest.
+
+## Running the server
+
+```
+./nl-moo serve world.db
+```
+
+`nl-moo serve` serves the world to telnet players until you press Ctrl-C, when it disconnects everyone and closes the database cleanly. Connect with `telnet localhost 8888` and type `connect Wizard <password>`; `help` lists the commands. A wizard makes players with `@make-player <name> [<password>]`.
+
+Settings live in `nl-moo.toml` beside the database (or in the file named by `-config <file>`). With no file, every setting has its default; a key the server does not know stops it from starting, so that a misspelling is not silently ignored. For example:
+
+```
+telnet_listen = "127.0.0.1:8888"   # this computer only; the default ":8888" is every network interface
+open_registration = false          # true lets strangers type "create <name> <password>"
+```
+
+Telnet sends passwords as plain text, so keep the server on a trusted network until the SSH listener (milestone M6b) exists. Windows' own `telnet` client may not show what you type, because the server does not echo your typing (it refuses every telnet option but the window size, as the design asks); if so, type `set localecho` at its `Microsoft Telnet>` prompt (press Ctrl-] to reach it), or use a MUD client or PuTTY in "Raw" or "Telnet" mode.
 
 On Linux, `go test -race ./...` also runs the tests under Go's data-race detector, which is what CI does. On Windows the race detector needs a C toolchain, so CI runs the tests there without it.
 
