@@ -226,11 +226,31 @@ func (s *Server) Do(t testing.TB, fn func(w *world.World) error) {
 
 // RecordingStore is a store that also keeps every executions row written
 // through it, so that a test can search them (the store itself can only
-// read one back by ID).
+// read one back by ID), and every transaction it committed, so that a test
+// can see who saved a method version.
 type RecordingStore struct {
 	store.Store
-	mu   sync.Mutex
-	recs []store.Execution
+	mu      sync.Mutex
+	recs    []store.Execution
+	commits []*world.CommittedTx
+}
+
+// Commit records tx and writes it.
+func (r *RecordingStore) Commit(ctx context.Context, tx *world.CommittedTx) error {
+	if err := r.Store.Commit(ctx, tx); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	r.commits = append(r.commits, tx)
+	r.mu.Unlock()
+	return nil
+}
+
+// Commits returns the transactions committed so far, in order.
+func (r *RecordingStore) Commits() []*world.CommittedTx {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]*world.CommittedTx(nil), r.commits...)
 }
 
 // AppendExecution records rec and writes it.

@@ -33,7 +33,7 @@ fran< 2 players are connected.
 # help with no topic, with programming, and with an unknown topic.
 fran> help
 fran< Help topics. Type "help <topic>" to read one.
-fran<* Writing methods:  programming
+fran<* Writing methods:  programming, @rmmethod
 @flush fran
 fran> help programming
 fran< How to write a method that behaves. Natural-language methods fail in

@@ -118,6 +118,14 @@ type methodDesc struct {
 	Perms     string          `json:"perms"` // "r", "x", "rx" or ""
 	Rule      json.RawMessage `json:"rule"`
 	Contract  json.RawMessage `json:"contract"`
+	// AllowWarnings lists save-time warnings that this shipped method is
+	// known to give and that are accepted, each as a piece of the
+	// warning's text. Every other warning stops the build, and so does a
+	// listed piece that no warning contains, so the list cannot go stale.
+	// It exists for @create (M7), whose rule is the design's (§9.3) and
+	// moves the new object into the caller's inventory telling only the
+	// caller, which the fourth warning of §4.5 flags.
+	AllowWarnings []string `json:"allow_warnings"`
 }
 
 type valueDesc struct {
@@ -329,8 +337,27 @@ func addMethod(w *world.World, owner world.PlayerID, d methodDesc) error {
 	if err != nil {
 		return err
 	}
-	if len(rep.Warnings) > 0 {
-		return fmt.Errorf("%v:%s saves with a warning: %s", on, d.Name, strings.Join(rep.Warnings, "; "))
+	var unexpected []string
+	for _, warning := range rep.Warnings {
+		allowed := false
+		for _, a := range d.AllowWarnings {
+			allowed = allowed || strings.Contains(warning, a)
+		}
+		if !allowed {
+			unexpected = append(unexpected, warning)
+		}
+	}
+	if len(unexpected) > 0 {
+		return fmt.Errorf("%v:%s saves with a warning: %s", on, d.Name, strings.Join(unexpected, "; "))
+	}
+	for _, a := range d.AllowWarnings {
+		used := false
+		for _, warning := range rep.Warnings {
+			used = used || strings.Contains(warning, a)
+		}
+		if !used {
+			return fmt.Errorf("%v:%s lists the allowed warning %q, but gives no such warning", on, d.Name, a)
+		}
 	}
 	m.Reads = rep.Reads
 	return w.SetMethod(on, m)

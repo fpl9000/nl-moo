@@ -1,0 +1,273 @@
+# Methods without the Programmer agent (plan M7): the wizard-only
+# @program/raw (plan C1), a builder's own @-command, @show and the method r
+# bit (design §4.4, "Who may read a method"), @methods and @props, @perms
+# and @chown on a method saving new versions, and @rmmethod (§9.3,
+# "Removing a method"), whose removed method's numbering a new method of
+# the same name continues (§5).
+
+@player Fran secret
+@player Michelle secret
+@player Ada secret wizard
+@player Pat secret programmer
+@login Fran secret
+@login Michelle secret
+@login Ada secret
+@login Pat secret
+@flush fran
+@flush michelle
+@flush ada
+@flush pat
+
+# A wizard installs a builder's own @-command on Fran and gives it to Fran.
+ada>! @program/raw #20.@tidy
+ada>! {"aliases": ["@neaten"], "signature": "none none none",
+ada>!  "contract": {"messages": ["caller", "caller.location"]},
+ada>!  "rule": {"v": 1, "cases": [], "else": {"result": "ok", "messages": [
+ada>!    {"scope": "caller.location",
+ada>!     "text": "{you(caller)} {conj(caller, 'tidy')} up."}]}}}
+ada> .
+ada< Type the columns of @tidy as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< Saved @tidy on Fran (#20), version 1.
+ada> @chown #20.@tidy to Fran
+ada< @tidy on Fran now belongs to Fran (#20) (version 2).
+fran> @tidy
+fran< You tidy up.
+michelle< Fran tidies up.
+ada< Fran tidies up.
+pat< Fran tidies up.
+fran> @neaten
+fran< You tidy up.
+michelle< Fran tidies up.
+ada< Fran tidies up.
+pat< Fran tidies up.
+michelle> @tidy
+michelle< I don't understand that.
+
+# A name a built-in always reaches first is refused, and so are a contract
+# that only a wizard's method may have on a non-wizard's method, an NL
+# method that creates below high care, and a document that is not JSON.
+ada>! @program/raw #20.@dig
+ada>! {"rule": {"v": 1, "cases": [], "else": {"result": "ok"}}}
+ada> .
+ada< Type the columns of @dig as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< Not saved: @dig is the name of a built-in command, which a typed line always
+ada< reaches first.
+ada>! @program/raw #20.page all
+ada>! {"rule": {"v": 1, "cases": [], "else": {"result": "ok"}}}
+ada> .
+ada< Type the columns of page all as one JSON object, then a line holding only a
+ada< period. @abort abandons it.
+ada< Not saved: page all is the name of a built-in command, which a typed line always
+ada< reaches first.
+ada>! @program/raw #20.@tidy
+ada>! {"contract": {"runs_as": "player", "messages": ["caller"]}}
+ada> .
+ada< Type the columns of @tidy as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< Not saved: #20:@tidy: only a wizard-owned method may set runs_as "player"; a
+ada< non-wizard's method acting as whoever typed it would lend its author their
+ada< rights (§4.4).
+ada>! @program/raw #20.wish
+ada>! {"body": "Grant a wish.",
+ada>!  "contract": {"creates": [{"parent": "$thing", "max": 1}]}}
+ada> .
+ada< Type the columns of wish as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< Not saved: a natural-language method whose contract has creates must have high
+ada< care (§7.3).
+ada>! @program/raw #20.wish
+ada>! not JSON
+ada> .
+ada< Type the columns of wish as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< That is not a method's JSON: invalid character 'o' in literal null (expecting
+ada< 'u'). Nothing was saved.
+ada>! @program/raw #20.wish
+ada>! this line is thrown away
+ada>! @abort
+
+# @show and @methods read a method; the r bit hides its body, rule and
+# Reads from everyone but its owner and wizards, never its contract.
+fran> @methods me
+fran< Methods defined on Fran (#20):
+fran<   @tidy (@neaten): rule, owner Fran (#20), bits r, signature none none none
+ada< Type the columns of wish as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< Aborted. Nothing was saved.
+michelle> @show #20.@tidy
+michelle< Method @tidy, defined on Fran (#20):
+michelle<   Owner:     Fran (#20)
+michelle<   Bits:      r
+michelle<   Aliases:   @neaten
+michelle<   Signature: none none none
+michelle<   Kind:      rule
+michelle<   Version:   2
+michelle<   Contract:
+michelle<     {
+michelle<       "messages": [
+michelle<         "caller",
+michelle<         "caller.location"
+michelle<       ]
+michelle<     }
+michelle<   Reads:     caller.location
+michelle<   Rule:
+michelle<     {
+michelle<       "v": 1,
+michelle<       "cases": [],
+michelle<       "else": {
+michelle<         "result": "ok",
+michelle<         "messages": [
+michelle<           {
+michelle<             "scope": "caller.location",
+michelle<             "text": "{you(caller)} {conj(caller, 'tidy')} up."
+michelle<           }
+michelle<         ]
+michelle<       }
+michelle<     }
+fran> @perms me.@tidy x
+fran< @tidy on Fran now has the bits x (version 3).
+fran> @perms me.@tidy r
+fran< @tidy on Fran now has the bits r (version 4).
+fran> @perms me.@tidy -
+fran< @tidy on Fran now has the bits - (version 5).
+michelle> @show #20.@tidy
+michelle< Method @tidy, defined on Fran (#20):
+michelle<   Owner:     Fran (#20)
+michelle<   Bits:      -
+michelle<   Aliases:   @neaten
+michelle<   Signature: none none none
+michelle<   Kind:      rule
+michelle<   Version:   5
+michelle<   Contract:
+michelle<     {
+michelle<       "messages": [
+michelle<         "caller",
+michelle<         "caller.location"
+michelle<       ]
+michelle<     }
+michelle<   The body of @tidy on Fran is not readable.
+ada> @show #20.@tidy
+ada< Method @tidy, defined on Fran (#20):
+ada<   Owner:     Fran (#20)
+ada<   Bits:      -
+ada<   Aliases:   @neaten
+ada<   Signature: none none none
+ada<   Kind:      rule
+ada<   Version:   5
+ada<   Contract:
+ada<     {
+ada<       "messages": [
+ada<         "caller",
+ada<         "caller.location"
+ada<       ]
+ada<     }
+ada<   Reads:     caller.location
+ada<   Rule:
+ada<     {
+ada<       "v": 1,
+ada<       "cases": [],
+ada<       "else": {
+ada<         "result": "ok",
+ada<         "messages": [
+ada<           {
+ada<             "scope": "caller.location",
+ada<             "text": "{you(caller)} {conj(caller, 'tidy')} up."
+ada<           }
+ada<         ]
+ada<       }
+ada<     }
+fran> @show me.@tidy
+fran< Method @tidy, defined on Fran (#20):
+fran<   Owner:     Fran (#20)
+fran<   Bits:      -
+fran<   Aliases:   @neaten
+fran<   Signature: none none none
+fran<   Kind:      rule
+fran<   Version:   5
+fran<   Contract:
+fran<     {
+fran<       "messages": [
+fran<         "caller",
+fran<         "caller.location"
+fran<       ]
+fran<     }
+fran<   Reads:     caller.location
+fran<   Rule:
+fran<     {
+fran<       "v": 1,
+fran<       "cases": [],
+fran<       "else": {
+fran<         "result": "ok",
+fran<         "messages": [
+fran<           {
+fran<             "scope": "caller.location",
+fran<             "text": "{you(caller)} {conj(caller, 'tidy')} up."
+fran<           }
+fran<         ]
+fran<       }
+fran<     }
+fran> @tidy
+fran< You tidy up.
+michelle< Fran tidies up.
+ada< Fran tidies up.
+pat< Fran tidies up.
+fran> @perms me.@tidy r
+fran< @tidy on Fran now has the bits r (version 6).
+fran> @perms me.@tidy r
+fran< @tidy on Fran already has the bits r.
+
+# @rmmethod needs the Programmer flag, even on the player's own object.
+fran> @rmmethod me.@tidy
+fran< Only programmers may do that.
+ada> @programmer Fran
+ada< Fran is now a programmer.
+fran> @rmmethod me.@neaten
+fran< Fran has no method named @neaten; @neaten is an alias of @tidy.
+fran> @rmmethod me.say
+fran< Fran inherits say from generic player (#7).
+fran> @rmmethod me.nothing
+fran< Fran has no method named nothing.
+fran> @rmmethod #24.x
+fran< I see no #24 here.
+fran> @rmmethod me.@tidy
+fran< Removed @tidy from Fran (#20).
+fran> @tidy
+fran< I don't understand that.
+ada> @unprogrammer Fran
+ada< Fran is no longer a programmer.
+
+# A method saved again under a removed method's name continues its
+# numbering.
+ada>! @program/raw #20.@tidy
+ada>! {"signature": "none none none", "contract": {"messages": ["caller"]},
+ada>!  "rule": {"v": 1, "cases": [], "else": {"result": "ok",
+ada>!    "messages": [{"scope": "caller", "text": "Tidier."}]}}}
+ada> .
+ada< Type the columns of @tidy as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< Saved @tidy on Fran (#20), version 7.
+fran> @tidy
+fran< Tidier.
+
+# An override of a shipped command method on the player's own object,
+# which the parser finds first; removing it brings back the prototype's.
+ada>! @program/raw #22.@describe
+ada>! {"signature": "any any any",
+ada>!  "contract": {"runs_as": "player", "messages": ["caller"]},
+ada>!  "rule": {"v": 1, "cases": [], "else": {"result": "ok",
+ada>!    "messages": [{"scope": "caller", "text": "My own @describe."}]}}}
+ada> .
+ada< Type the columns of @describe as one JSON object, then a line holding only a
+ada< period. @abort abandons it.
+ada< Saved @describe on Ada (#22), version 1.
+ada> @describe me as A wizard.
+ada< My own @describe.
+ada> @perms me.@describe rx
+ada< @describe acts as the player who types it, so its x bit stays clear.
+ada> @rmmethod me.@describe
+ada< Removed @describe from Ada (#22).
+ada> @describe me as A wizard.
+ada< You describe Ada.
+

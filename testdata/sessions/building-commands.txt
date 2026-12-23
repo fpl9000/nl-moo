@@ -1,0 +1,124 @@
+# The four command methods on #7 (design §9.3, "The four command
+# methods"): @describe, @create, @set and @pronouns act as the player who
+# types them, so a player may change only what they could change anyway,
+# and a refusal is a plain message with no fizzle and no diagnostic.
+
+@player Fran secret
+@player Michelle secret
+@player Ada secret wizard
+@player Pat secret programmer
+@login Fran secret
+@login Michelle secret
+@login Ada secret
+@login Pat secret
+@flush fran
+@flush michelle
+@flush ada
+@flush pat
+
+# @create from a fertile prototype, from a parent the player may not use,
+# and with the usage wrong.
+fran> @create $thing named pebble
+fran< You now have pebble, object #24, a child of the generic thing.
+fran> @create lamp named copy lamp
+fran< You may not create children of the brass lamp.
+fran> @create $thing named
+fran< Usage: @create <parent> named <name>
+fran> @create $thing called stone
+fran< Usage: @create <parent> named <name>
+fran> @create nothing named stone
+fran< I see no nothing here.
+
+# @describe on the player's own object, by name and by number from far
+# away; on someone else's; with no "as".
+fran> @describe pebble as A grey pebble.
+fran< You describe the pebble.
+fran> drop pebble
+fran< You drop the pebble.
+michelle< Fran drops the pebble.
+ada< Fran drops the pebble.
+pat< Fran drops the pebble.
+fran> north
+fran< garden
+fran< A small walled garden, with a gate to the south.
+fran< You see nothing here.
+michelle< Fran leaves north.
+ada< Fran leaves north.
+pat< Fran leaves north.
+fran> @describe #24 as A smooth grey pebble.
+fran< You describe the pebble.
+fran> south
+fran< first room
+fran< A plain room with a doorway to the north.
+fran< You see Wizard, a brass lamp, an oak chest, Michelle, Ada, Pat and a pebble
+fran< here.
+michelle< Fran arrives from the north.
+ada< Fran arrives from the north.
+pat< Fran arrives from the north.
+michelle> @describe pebble as Mine now.
+michelle< You may not change the description of the pebble.
+michelle> @describe lamp as Mine now.
+michelle< You may not change the description of the brass lamp.
+fran> @describe pebble
+fran< Usage: @describe <object> as <text>
+fran> @describe pebble to x
+fran< Usage: @describe <object> as <text>
+fran> look pebble
+fran< A smooth grey pebble.
+
+# @set adds a property, changes it, and refuses someone else's object, an
+# engine field and a value that is not JSON.
+fran> @set pebble.weight to 3
+fran< Set.
+fran> @set pebble.weight to 4
+fran< Set.
+fran> @show pebble.weight
+fran< Property weight, defined on the pebble (#24):
+fran<   Value:  4
+fran<   Owner:  Fran (#20)
+fran<   Bits:   rc
+fran<   Schema: none
+fran> @set pebble.weight to "heavy"
+fran< Nothing seems to happen.
+fran< [diagnostic] @set on Fran (#20) failed (rejected:invariant, execution
+fran<~ ^[0-9a-f-]{36}\): effects\[0\] \(set_prop\) #24\.weight:$
+fran< #24.weight is a number property, so a string cannot be written to it
+michelle> @set pebble.weight to 5
+michelle< You may not change the weight of the pebble.
+michelle> @set pebble.colour to "red"
+michelle< You may not add colour to the pebble.
+fran> @set pebble.location to #14
+fran< The server keeps that, so @set cannot change it.
+fran> @set pebble.quota to 3
+fran< The server keeps that, so @set cannot change it.
+fran> @set pebble.weight to heavy
+fran< That is not a JSON value. Put text in double quotes, as in "red".
+fran> @set pebble to 4
+fran< Usage: @set <object>.<property> to <value>
+fran> @set me.title to "the Wanderer"
+fran< Set.
+
+# @pronouns from a preset and from five custom forms.
+fran> @pronouns she/her
+fran< Your pronouns are now she/her/her/hers/herself.
+fran> emote waves.
+fran< Fran waves.
+michelle< Fran waves.
+ada< Fran waves.
+pat< Fran waves.
+fran> @pronouns xe/xem/xyr/xyrs/xemself
+fran< Your pronouns are now xe/xem/xyr/xyrs/xemself.
+fran> @show me.pronouns
+fran< Property pronouns, defined on the root object (#1):
+fran<   Value:
+fran< {"obj":"xem","plural_verbs":false,"poss":"xyr","possp":"xyrs","refl":"xemself","subj":"xe"}
+fran<   Owner:  Fran (#20)
+fran<   Bits:   rc
+fran<   Schema: none
+fran<   An own value, held on Fran (#20).
+fran> @pronouns he/him/his
+fran< Usage: @pronouns <set>, where the set is he/him, she/her, they/them, it/its,
+fran< e/em, or five forms such as xe/xem/xyr/xyrs/xemself.
+fran> @pronouns They/Them
+fran< Your pronouns are now they/them/their/theirs/themselves.
+

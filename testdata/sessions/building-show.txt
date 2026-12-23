@@ -1,0 +1,248 @@
+# Reading what others built (plan M7; design §9.3, "Reading what others
+# built"): @show on an object, on a readable and an unreadable property,
+# on a built-in property, on a name that is both a property and a method,
+# and on a missing name; @props hiding a value its reader may not read.
+
+@player Fran secret
+@player Michelle secret
+@player Ada secret wizard
+@player Pat secret programmer
+@login Fran secret
+@login Michelle secret
+@login Ada secret
+@login Pat secret
+@flush fran
+@flush michelle
+@flush ada
+@flush pat
+
+michelle> @create $container named music box
+michelle< You now have music box, object #24, a child of the generic container.
+michelle> @set #24.aliases to ["box"]
+michelle< Set.
+michelle> @set box.songs to ["Ripple", "Box of Rain"]
+michelle< Set.
+michelle> @set box.secret to "the third song"
+michelle< Set.
+michelle> @perms box.secret -
+michelle< secret on the music box now has the bits -.
+michelle> @set box.open to true
+michelle< Set.
+fran> @show #24
+fran< music box (#24)
+fran<   Aliases:    box
+fran<   Parent:     the generic container (#6)
+fran<   Owner:      Michelle (#21)
+fran<   Location:   Michelle (#21)
+fran<   Flags:      none
+fran<   Properties: secret, songs
+fran<   Methods:    none
+fran> @show #24.songs
+fran< Property songs, defined on the music box (#24):
+fran<   Value:  ["Ripple","Box of Rain"]
+fran<   Owner:  Michelle (#21)
+fran<   Bits:   rc
+fran<   Schema: none
+fran> @show #24.secret
+fran< You may not read secret on the music box.
+michelle> @show box.secret
+michelle< Property secret, defined on the music box (#24):
+michelle<   Value:  "the third song"
+michelle<   Owner:  Michelle (#21)
+michelle<   Bits:   -
+michelle<   Schema: none
+ada> @show #24.secret
+ada< Property secret, defined on the music box (#24):
+ada<   Value:  "the third song"
+ada<   Owner:  Michelle (#21)
+ada<   Bits:   -
+ada<   Schema: none
+fran> @show me.quota
+fran< Property quota of Fran (#20), built in:
+fran<   Value:  20
+fran> @show me.name
+fran< Property name of Fran (#20), built in:
+fran<   Value:  "Fran"
+fran> @show #24.open
+fran< Property open, defined on the generic container (#6):
+fran<   Value:  true
+fran<   Owner:  Michelle (#21)
+fran<   Bits:   rc
+fran<   Schema: none
+fran<   An own value, held on the music box (#24).
+fran< Method open, defined on the generic container (#6):
+fran<   Owner:     Wizard (#2)
+fran<   Bits:      r
+fran<   Aliases:   none
+fran<   Signature: this none none
+fran<   Kind:      rule
+fran<   Version:   1
+fran<   Contract:
+fran<     {
+fran<       "writes": [
+fran<         {
+fran<           "prop": "this.open",
+fran<           "type": "boolean"
+fran<         }
+fran<       ],
+fran<       "messages": [
+fran<         "caller",
+fran<         "caller.location"
+fran<       ]
+fran<     }
+fran<   Reads:     caller.location, this.contents, this.locked, this.open
+fran<   Rule:
+fran<     {
+fran<       "v": 1,
+fran<       "cases": [
+fran<         {
+fran<           "when": "this.open",
+fran<           "result": "refuse",
+fran<           "messages": [
+fran<             {
+fran<               "scope": "caller",
+fran<               "text": "{this} {conj(this, 'are')} already open."
+fran<             }
+fran<           ]
+fran<         },
+fran<         {
+fran<           "when": "this.locked",
+fran<           "result": "refuse",
+fran<           "messages": [
+fran<             {
+fran<               "scope": "caller",
+fran<               "text": "{this} {conj(this, 'are')} locked."
+fran<             }
+fran<           ]
+fran<         }
+fran<       ],
+fran<       "else": {
+fran<         "result": "ok",
+fran<         "effects": [
+fran<           {
+fran<             "op": "set_prop",
+fran<             "obj": "this",
+fran<             "prop": "open",
+fran<             "value": true
+fran<           }
+fran<         ],
+fran<         "messages": [
+fran<           {
+fran<             "scope": "caller.location",
+fran<             "text": "{you(caller)} {conj(caller, 'open')} {this}."
+fran<           },
+fran<           {
+fran<             "scope": "caller",
+fran<             "text": "Inside you see {names(this.contents)}."
+fran<           }
+fran<         ]
+fran<       }
+fran<     }
+fran> @show #24.nothing
+fran< The music box has no property or method named nothing.
+fran> @props #24
+fran< Properties defined on the music box (#24):
+fran<   secret: owner Michelle (#21), bits -, value not readable
+fran<   songs: owner Michelle (#21), bits rc, value ["Ripple","Box of Rain"]
+michelle> @props box
+michelle< Properties defined on the music box (#24):
+michelle<   secret: owner Michelle (#21), bits -, value "the third song"
+michelle<   songs: owner Michelle (#21), bits rc, value ["Ripple","Box of Rain"]
+fran> @methods #24
+fran< The music box (#24) defines no methods.
+fran> @props $container
+fran< Properties defined on the generic container (#6):
+fran<   key: owner Wizard (#2), bits rc, value null
+fran<   locked: owner Wizard (#2), bits rc, value false
+fran<   open: owner Wizard (#2), bits rc, value false
+fran> @show $thing.take
+fran< Method take, defined on the generic thing (#5):
+fran<   Owner:     Wizard (#2)
+fran<   Bits:      r
+fran<   Aliases:   get, grab, pick up
+fran<   Signature: this none none
+fran<   Kind:      rule
+fran<   Version:   1
+fran<   Contract:
+fran<     {
+fran<       "moves": [
+fran<         {
+fran<           "object": "this",
+fran<           "to": [
+fran<             "caller"
+fran<           ]
+fran<         }
+fran<       ],
+fran<       "messages": [
+fran<         "caller",
+fran<         "caller.location"
+fran<       ]
+fran<     }
+fran<   Reads:     caller.contents, caller.location, this.location, this.takeable
+fran<   Rule:
+fran<     {
+fran<       "v": 1,
+fran<       "cases": [
+fran<         {
+fran<           "when": "this.location == caller",
+fran<           "result": "refuse",
+fran<           "messages": [
+fran<             {
+fran<               "scope": "caller",
+fran<               "text": "You already have {this}."
+fran<             }
+fran<           ]
+fran<         },
+fran<         {
+fran<           "when": "this.location != caller.location",
+fran<           "result": "refuse",
+fran<           "messages": [
+fran<             {
+fran<               "scope": "caller",
+fran<               "text": "{this} {conj(this, 'are')} not here."
+fran<             }
+fran<           ]
+fran<         },
+fran<         {
+fran<           "when": "len(caller.contents) >= 10",
+fran<           "result": "refuse",
+fran<           "messages": [
+fran<             {
+fran<               "scope": "caller",
+fran<               "text": "Your hands are full."
+fran<             }
+fran<           ]
+fran<         },
+fran<         {
+fran<           "when": "!this.takeable",
+fran<           "result": "refuse",
+fran<           "messages": [
+fran<             {
+fran<               "scope": "caller",
+fran<               "text": "{this} won't budge."
+fran<             }
+fran<           ]
+fran<         }
+fran<       ],
+fran<       "else": {
+fran<         "result": "ok",
+fran<         "effects": [
+fran<           {
+fran<             "op": "move",
+fran<             "obj": "this",
+fran<             "to": "caller"
+fran<           }
+fran<         ],
+fran<         "messages": [
+fran<           {
+fran<             "scope": "caller.location",
+fran<             "text": "{you(caller)} {conj(caller, 'take')} {this}."
+fran<           }
+fran<         ]
+fran<       }
+fran<     }
+fran> @show
+fran< Usage: @show <object>, or @show <object>.<name>
+fran> @show lamp.
+fran< I see no lamp. here.
+
