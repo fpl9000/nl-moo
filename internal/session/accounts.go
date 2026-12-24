@@ -13,7 +13,6 @@ package session
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/fpl9000/nl-moo/internal/bootstrap"
@@ -45,33 +44,12 @@ func FindPlayer(w *world.World, name string) world.ObjID {
 }
 
 // CheckPlayerName applies the rules for a new player's name (§9.2,
-// "Names"): one word of letters, digits, - and _, from 2 to 20 characters,
-// not starting with a digit, not me or here, and different, ignoring case,
-// from every other player's name and aliases. It returns the reason a name
-// is refused, or "" if it is accepted.
+// "Names"; world.PlayerNameProblem): one word of letters, digits, - and _,
+// from 2 to 20 characters, not starting with a digit, not me or here, and
+// different, ignoring case, from every other player's name and aliases. It
+// returns the reason a name is refused, or "" if it is accepted.
 func CheckPlayerName(w *world.World, name string) string {
-	if len(name) < 2 || len(name) > 20 {
-		return "A player's name must be 2 to 20 characters long."
-	}
-	for i, c := range name {
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c == '-', c == '_':
-		case c >= '0' && c <= '9':
-			if i == 0 {
-				return "A player's name may not start with a digit."
-			}
-		default:
-			return "A player's name may use only letters, digits, - and _."
-		}
-	}
-	switch strings.ToLower(name) {
-	case "me", "here":
-		return fmt.Sprintf("%q is a word the parser uses, so it cannot be a player's name.", name)
-	}
-	if FindPlayer(w, name) != world.Nothing {
-		return fmt.Sprintf("There is already a player named %s.", name)
-	}
-	return ""
+	return w.PlayerNameProblem(world.Nothing, name)
 }
 
 // NewPlayer creates a player: a child of $player with the Player flag set

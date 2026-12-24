@@ -528,7 +528,14 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 			return v.denied(what, err, fmt.Sprintf("You may not add %s to %s.", name, v.the(x)))
 		}
 	} else if err := v.scratch.CheckWriteProp(v.principal, x, name); err != nil {
-		return v.denied(what, err, fmt.Sprintf("You may not change the %s of %s.", name, v.the(x)))
+		msg := fmt.Sprintf("You may not change the %s of %s.", name, v.the(x))
+		if o, ok := v.scratch.Object(x); ok && o.Flags.Has(world.FlagPlayer) && world.IsObjectField(name) {
+			// Only wizards rename players (§4.4, "Players' names"), so
+			// say that, rather than suggest the player lacks some right
+			// over their own object.
+			msg = fmt.Sprintf("Only a wizard may change a player's %s.", name)
+		}
+		return v.denied(what, err, msg)
 	}
 
 	// Step 4: the built-in properties' types, the property's existing
@@ -550,6 +557,9 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 	switch {
 	case name == "name":
 		s, _ := decodeString(res.Value) // checkBuiltinValue made sure it is one
+		if err := v.playerNames(what, x, []string{s}); err != nil {
+			return err
+		}
 		if err := v.scratch.SetName(x, s); err != nil {
 			return reject(RejectedInvariant, "%s: %v", what, err)
 		}
@@ -557,6 +567,9 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 		var list []string
 		if err := json.Unmarshal(res.Value, &list); err != nil {
 			return reject(RejectedInvariant, "%s: %v", what, err)
+		}
+		if err := v.playerNames(what, x, list); err != nil {
+			return err
 		}
 		if err := v.scratch.SetAliases(x, list); err != nil {
 			return reject(RejectedInvariant, "%s: %v", what, err)
@@ -574,6 +587,31 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 	default:
 		if err := v.scratch.SetProp(x, name, res.Value); err != nil {
 			return reject(RejectedInvariant, "%s: %v", what, err)
+		}
+	}
+	return nil
+}
+
+// playerNames checks the names that a write gives to x, its new name or
+// its new aliases, against the rules for players' names when x is a player
+// (§9.2, "Names"; §4.4, "Players' names"). They apply to every such write,
+// a wizard's included. A name that breaks them is a refusal with the rule's
+// own words when the method acts as the typing player, as @set does, since
+// the player then asked for the name; for a method acting with its owner's
+// authority it is a rejection, like any other broken invariant. world's
+// SetName and SetAliases enforce the same rules; checking here first gives
+// the player the reason.
+func (v *validation) playerNames(what string, x world.ObjID, names []string) error {
+	o, ok := v.scratch.Object(x)
+	if !ok || !o.Flags.Has(world.FlagPlayer) {
+		return nil
+	}
+	for _, n := range names {
+		if why := v.scratch.PlayerNameProblem(x, n); why != "" {
+			if v.in.ActingAsPlayer {
+				return &failure{verdict: Refused, detail: fmt.Sprintf("%s: %s", what, why), refusal: why}
+			}
+			return reject(RejectedInvariant, "%s: %s", what, why)
 		}
 	}
 	return nil

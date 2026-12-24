@@ -35,8 +35,8 @@ func TestShippedMethodBits(t *testing.T) {
 			}
 		}
 	}
-	if n != 25 { // 21 from M5 and M6, and M7's four command methods on #7
-		t.Errorf("%d shipped methods, want 25", n)
+	if n != 26 { // 21 from M5 and M6, M7's four command methods on #7, and #6's examine
+		t.Errorf("%d shipped methods, want 26", n)
 	}
 	f.method(t, f.lamp, f.fran, "rub", "this none none", 0, `{}`, `{"v": 1, "cases": [], "else": {"result": "ok"}}`)
 	m, _, err := f.w.LookupMethod(f.lamp, "rub")
@@ -124,8 +124,19 @@ func TestGive(t *testing.T) {
 
 func TestPut(t *testing.T) {
 	f := newFx(t)
-	expect(t, f.do(t, f.fran, cmd{this: f.chest, verb: "put", prep: "in"}), mech.Refused,
+	putIn := func(phrase string) cmd {
+		return cmd{this: f.chest, verb: "put", prep: "in", args: map[string]string{"verb": "put",
+			"dobjstr": phrase, "prepstr": "in", "iobjstr": "chest", "argstr": phrase + " in chest", "in": "chest"}}
+	}
+	expect(t, f.do(t, f.fran, putIn("")), mech.Refused,
 		r(f.fran)+": Put what in the oak chest?")
+	// A phrase that matched nothing in reach: the message says so, and
+	// reads right with or without an article (no "Put what" for a thing
+	// the player named).
+	expect(t, f.do(t, f.fran, putIn("sword")), mech.Refused,
+		r(f.fran)+": You don't have any sword.")
+	expect(t, f.do(t, f.fran, putIn("the sword")), mech.Refused,
+		r(f.fran)+": You don't have the sword.")
 	expect(t, f.do(t, f.fran, cmd{this: f.chest, verb: "put", dobj: f.lamp, prep: "in"}), mech.Refused,
 		r(f.fran)+": You don't have the brass lamp.")
 	f.do(t, f.fran, cmd{this: f.lamp, verb: "take"})

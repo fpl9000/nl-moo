@@ -4,9 +4,14 @@ This chapter is about your player: its name, its password, the pronouns the worl
 
 ## Your name
 
-Your player's name is how everyone else in the world sees you and how they reach you: it is what they type to give you something, whisper to you or page you. A name is one word of 2 to 20 letters, digits, `-` and `_`, and must not start with a digit. It must differ from every other player's name, ignoring capitals, so `Ada` and `ada` cannot both exist. Two words have special meanings in commands and cannot be names: `me`, which always means yourself, and `here`, which always means the room you are in.
+Your player's name is how everyone else in the world sees you and how they reach you: it is what they type to give you something, whisper to you or page you. A name is one word of 2 to 20 letters, digits, `-` and `_`, and must not start with a digit. It must differ from every other player's name and other names, ignoring capitals, so `Ada` and `ada` cannot both exist. Two words have special meanings in commands and cannot be names: `me`, which always means yourself, and `here`, which always means the room you are in.
 
-The name is set when your player is made, either by a wizard or by you with `create` (see [Connecting](01-connecting.md#making-your-own-player)). There is no command for renaming yourself, so choose a name you will be happy to keep.
+The name is set when your player is made, either by a wizard or by you with `create` (see [Connecting](01-connecting.md#making-your-own-player)). Only a wizard can change your name, so choose a name you will be happy to keep. If you do need a new one, ask a wizard, and the same rules apply to the new name. Trying it yourself gets:
+
+```text
+> @set me.name to "Ada2"
+Only a wizard may change a player's name.
+```
 
 Your player is also an object in the world, with a number of its own. `examine me` shows it:
 
@@ -16,7 +21,7 @@ Ada (#20), owned by Ada.
 Contents: nothing.
 ```
 
-"owned by Ada" means that you own yourself: you may change your own description and pronouns, as this chapter shows. "Contents" lists what you are carrying; [Handling objects](04-handling-objects.md) is about picking things up.
+"owned by Ada" means that you own yourself: you may change your own description and pronouns, as this chapter shows, though not your name. "Contents" lists what you are carrying; [Handling objects](04-handling-objects.md) is about picking things up.
 
 ## Your password
 

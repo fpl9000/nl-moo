@@ -35,7 +35,7 @@ var shippedMethods = map[world.ObjID]string{
 	3: "accept look",
 	4: "go",
 	5: "drop give take",
-	6: "accept close lock open put remove unlock",
+	6: "accept close examine lock open put remove unlock",
 	7: "@create @describe @pronouns @set accept emote inventory say whisper",
 }
 
@@ -141,7 +141,9 @@ func TestProperties(t *testing.T) {
 		{1, "description", `""`, rc, world.KindString},
 		{1, "proper", `false`, rc, world.KindBoolean},
 		{1, "plural", `false`, rc, world.KindBoolean},
-		{1, "article", `null`, rc, ""},
+		// #4 sets its own article to "" (exits are named without one in
+		// lists), and that first value other than null fixed the type.
+		{1, "article", `null`, rc, world.KindString},
 		{1, "pronouns", `null`, rc, ""},
 		{1, "fizzle_msg", `"Nothing seems to happen."`, rc, world.KindString},
 		{4, "destination", `null`, rc, ""},

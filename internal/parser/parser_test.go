@@ -97,6 +97,11 @@ func TestParse(t *testing.T) {
 		{"LO", "l*ook on #14 via #3 dobj=#-1 prep=- iobj=#-1"},
 		{"look lamp", fmt.Sprintf("l*ook on %v via #1 dobj=%v prep=- iobj=#-1", l, l)},
 		{"look me", fmt.Sprintf("l*ook on %v via #1 dobj=%v prep=- iobj=#-1", f.fran, f.fran)},
+		// "look at" is an alias of #1's look, the longest verb, so the line
+		// is not split at the preposition "at".
+		{"look at lamp", fmt.Sprintf("l*ook on %v via #1 dobj=%v prep=- iobj=#-1", l, l)},
+		{"LOOK AT the lamp", fmt.Sprintf("l*ook on %v via #1 dobj=%v prep=- iobj=#-1", l, l)},
+		{"look at sword", "reply: I see no sword here."},
 		{"take lamp", fmt.Sprintf("take on %v via #5 dobj=%v prep=- iobj=#-1", l, l)},
 		{"take the lamp", fmt.Sprintf("take on %v via #5 dobj=%v prep=- iobj=#-1", l, l)},
 		{"get brass", fmt.Sprintf("take on %v via #5 dobj=%v prep=- iobj=#-1", l, l)},

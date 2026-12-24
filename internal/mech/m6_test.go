@@ -41,6 +41,12 @@ func TestRemove(t *testing.T) {
 	// A phrase naming nothing inside it, and an empty phrase.
 	expect(t, f.do(t, f.fran, f.fromChest("sword")), mech.Refused,
 		r(f.fran)+": There is no sword in the oak chest.")
+	// With an article the phrase reads as typed, never "There is no the
+	// sword".
+	expect(t, f.do(t, f.fran, f.fromChest("the sword")), mech.Refused,
+		r(f.fran)+": The oak chest doesn't hold the sword.")
+	expect(t, f.do(t, f.fran, f.fromChest("a")), mech.Refused,
+		r(f.fran)+": There is no a in the oak chest.")
 	expect(t, f.do(t, f.fran, f.fromChest("  ")), mech.Refused,
 		r(f.fran)+": Take what from the oak chest?")
 
