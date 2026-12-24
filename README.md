@@ -6,7 +6,7 @@ NL-MOO is a LambdaMOO-inspired virtual world. Players connect over telnet, walk 
 
 ## Status
 
-This repository is at milestone **M6b**: the first playable world, reachable over telnet and SSH. `nl-moo serve` runs the server, and players connect with any telnet client or, when the SSH listener is on, any SSH client, log in, walk between rooms, take, drop, give and put things, take them out of containers, open, close, lock and unlock them, and talk (`say`, `emote`, `whisper`, `page`), with no LLM anywhere: every command so far is a mechanical method or a built-in. Wizards make players and hand out the wizard and programmer flags. Underneath are the object model and permission rules (`internal/world`), effect contracts and the validator (`internal/contract`), SQLite persistence (`internal/store`, pure Go), the starting world (`internal/bootstrap`), the single-writer engine (`internal/engine`), mechanical methods (`internal/mech`), and now the stage-1 parser (`internal/parser`), the telnet layer (`internal/telnet`), the SSH listener (`internal/sshserver`), the event bus (`internal/bus`), sessions and built-in commands (`internal/session`), and `nl-moo.toml` (`internal/config`). Continuous integration runs on Linux and Windows and builds downloadable 64-bit executables for both. Building from inside the world (`@dig`, `@create` and the rest) is the next milestone, M7, and natural-language methods follow from M8 on.
+This repository is at milestone **M8**. M0 to M7 built a playable world with no LLM anywhere: `nl-moo serve` serves it over telnet and SSH, players walk between rooms, take, drop, give and put things, open, close, lock and unlock containers, and talk (`say`, `emote`, `whisper`, `page`), wizards make players and hand out the wizard and programmer flags, and builders dig rooms, create objects and set their properties from inside the world (`@dig`, `@create`, `@set` and the rest), with wizards able to install natural-language methods with `@program/raw`. Every command so far is a mechanical method or a built-in. M8 adds the interpreter (`internal/interp`), the only part of the server that talks to a model: it picks a model for each care level, queues requests by priority, retries what is worth retrying and counts tokens, and it can be tried on its own with `nl-moo interp-smoke` (below). Running a natural-language method through it comes next, in M9; until then such a method shows the object's fizzle message. Underneath are the object model and permission rules (`internal/world`), effect contracts and the validator (`internal/contract`), SQLite persistence (`internal/store`, pure Go), the starting world (`internal/bootstrap`), the single-writer engine (`internal/engine`), mechanical methods (`internal/mech`), the stage-1 parser (`internal/parser`), the telnet layer (`internal/telnet`), the SSH listener (`internal/sshserver`), the event bus (`internal/bus`), sessions and built-in commands (`internal/session`), `nl-moo.toml` (`internal/config`), and, new in M8, the interpreter's types and the execution log (`internal/exec`), the interpreter itself (`internal/interp`), and its test doubles (`internal/testkit`). Continuous integration runs on Linux and Windows and builds downloadable 64-bit executables for both.
 
 ## Documents
 
@@ -66,6 +66,28 @@ telnet_listen = "127.0.0.1:8888"   # this computer only; the default ":8888" is 
 ssh_listen = ":2222"               # turns on the SSH listener; empty, the default, leaves it off
 open_registration = false          # true lets strangers type "create <name> <password>"
 ```
+
+### The model and the API key
+
+Natural-language methods are interpreted by Claude models through the Anthropic API. The server reads the API key once, when it starts, from the environment variable that `api_key_env` names (`ANTHROPIC_API_KEY` by default); the key itself never goes in `nl-moo.toml`. If that variable is unset or empty, the server still starts, runs the world on mechanical methods alone (`mechanical_only` mode), and says so in its log; setting `mechanical_only = true` does the same on purpose. Each method's care level picks its model, and `max_concurrent_inferences` limits how many requests are sent at once; the rest wait in line, with players' commands ahead of housekeeping. The defaults are:
+
+```
+max_concurrent_inferences = 4
+
+[models]
+routine = "claude-haiku-5-5"
+normal  = "claude-sonnet-5-6"
+high    = "claude-opus-5-6"
+```
+
+To check that the key and the models work, run `nl-moo interp-smoke world.db` with the key set. It sends one small fixed prompt to each of the three models (three inferences, a fraction of a cent each), prints each answer with its token counts and time, and records an `executions` row for each in the database. On Windows, in PowerShell:
+
+```
+$env:ANTHROPIC_API_KEY = "<your key>"
+.\nl-moo.exe interp-smoke world.db
+```
+
+Automated tests never call the API. They use a scripted interpreter, or replay model answers recorded earlier in cassette files; recording one takes `NLMOO_RECORD=1` and a key. A single live test is compiled only with `go test -tags live ./internal/interp`, and is skipped without a key.
 
 ### Connecting with SSH
 

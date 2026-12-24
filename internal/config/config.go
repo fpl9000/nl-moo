@@ -68,11 +68,31 @@ type Config struct {
 	SourceURL string `toml:"source_url"`
 
 	// APIKeyEnv names the environment variable that holds the Anthropic API
-	// key, never the key itself (§14.4; plan A3). M8 reads it.
+	// key, never the key itself (§14.4; plan A3). The server reads the
+	// variable once at startup (internal/interp.Open); if it is unset or
+	// empty, the server starts in mechanical_only mode and says so in its
+	// log.
 	APIKeyEnv string `toml:"api_key_env"`
-	// MechanicalOnly disables all inference (§14.4). Until M8 there is no
-	// inference anyway.
+	// MechanicalOnly disables all inference (§14.4), the operator's panic
+	// switch. M8 reads it and builds no interpreter when it is set; M10
+	// makes every path that would infer honor it.
 	MechanicalOnly bool `toml:"mechanical_only"`
+	// Models maps each care level to the model that serves it (§7.5, §14.4),
+	// written in the file as a table:
+	//
+	//	[models]
+	//	routine = "claude-haiku-5-5"
+	//	normal  = "claude-sonnet-5-6"
+	//	high    = "claude-opus-5-6"
+	//
+	// A level the table leaves out keeps its default. Model IDs are passed
+	// to the API as written, so pinning one here pins the model a world's
+	// methods run on (plan section 6, "Model churn").
+	Models Models `toml:"models"`
+	// MaxConcurrentInferences is how many requests the interpreter sends to
+	// the API at once; the rest wait in its priority queue (§15.4). It
+	// should stay within the API account's rate limits. At least 1.
+	MaxConcurrentInferences int `toml:"max_concurrent_inferences"`
 	// ParserStage2 turns on the LLM fallback parse of §9.1 (M13). Until
 	// then a line that stage 1 cannot place gets "I don't understand that."
 	ParserStage2 bool `toml:"parser_stage2"`
@@ -101,6 +121,39 @@ type Config struct {
 	HookDepthLimit    int `toml:"hook_depth_limit"`
 }
 
+// Models is the [models] table of nl-moo.toml: one model ID per care level
+// (§7.5).
+type Models struct {
+	Routine string `toml:"routine"`
+	Normal  string `toml:"normal"`
+	High    string `toml:"high"`
+}
+
+// For returns the model configured for a care level, named by its
+// lower-case word ("routine", "normal" or "high"), and whether the level is
+// one of those three. It takes a string rather than world.CareLevel so that
+// this package need not import internal/world.
+func (m Models) For(level string) (string, bool) {
+	switch level {
+	case "routine":
+		return m.Routine, true
+	case "normal":
+		return m.Normal, true
+	case "high":
+		return m.High, true
+	}
+	return "", false
+}
+
+// The default models, one per care level (§7.5: fast and cheap, mid-tier,
+// strong). They are the current Haiku, Sonnet and Opus model IDs as of
+// December 2026; an operator pins others in the [models] table.
+const (
+	DefaultRoutineModel = "claude-haiku-5-5"
+	DefaultNormalModel  = "claude-sonnet-5-6"
+	DefaultHighModel    = "claude-opus-5-6"
+)
+
 // Default returns the documented default of every setting (§9.2, §12.5,
 // §14.4; plan B28).
 func Default() Config {
@@ -111,6 +164,8 @@ func Default() Config {
 		SourceURL:                 "https://github.com/fpl9000/nl-moo",
 		APIKeyEnv:                 "ANTHROPIC_API_KEY",
 		MechanicalOnly:            false,
+		Models:                    Models{Routine: DefaultRoutineModel, Normal: DefaultNormalModel, High: DefaultHighModel},
+		MaxConcurrentInferences:   4,
 		ParserStage2:              true,
 		OpenRegistration:          false,
 		RegistrationRateLimit:     1,
@@ -235,6 +290,19 @@ func (c *Config) check() error {
 	for _, x := range nonNeg {
 		if x.v < 0 {
 			return fmt.Errorf("%s may not be negative (it is %d)", x.key, x.v)
+		}
+	}
+	if c.MaxConcurrentInferences < 1 {
+		return fmt.Errorf("max_concurrent_inferences must be at least 1 (it is %d)", c.MaxConcurrentInferences)
+	}
+	for _, m := range []struct{ key, v string }{
+		{"models.routine", c.Models.Routine}, {"models.normal", c.Models.Normal}, {"models.high", c.Models.High},
+	} {
+		if strings.TrimSpace(m.v) == "" {
+			return fmt.Errorf("%s may not be empty; leave it out to use the default", m.key)
+		}
+		if strings.TrimSpace(m.v) != m.v {
+			return fmt.Errorf("%s has spaces around the model ID %q", m.key, m.v)
 		}
 	}
 	if c.TelnetListen == "" && c.SSHListen == "" {
