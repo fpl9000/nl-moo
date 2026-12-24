@@ -1,0 +1,87 @@
+# Looking at things (design §9.1 and §12.1), with the fixes for what the
+# user guide's chapters 1 to 5 found: "look at" works like "look", examine
+# does not show what is inside a closed container, a room's exits are
+# listed apart from its contents and without an article, and the
+# container's messages read right for a phrase that names nothing.
+
+@player Fran secret
+@player Bob secret2
+@login Fran secret
+@login Bob secret2
+@flush fran
+@flush bob
+
+# "look at" is an alias of the generic look, so the parser takes "look at"
+# as the verb rather than splitting the line at the preposition "at".
+fran> look at chest
+fran< A heavy oak chest with an iron lock.
+fran> look at the chest
+fran< A heavy oak chest with an iron lock.
+fran> look at me
+fran< You see nothing special about Fran.
+fran> look at north
+fran< You see nothing special about the north.
+fran> look at sword
+fran< I see no sword here.
+
+# examine keeps a closed container's contents hidden, as open does until
+# the container is opened.
+fran> take lamp
+fran< You take the brass lamp.
+bob< Fran takes the brass lamp.
+fran> open chest
+fran< You open the oak chest.
+fran< Inside you see nothing.
+bob< Fran opens the oak chest.
+fran> put lamp in chest
+fran< You put the brass lamp in the oak chest.
+bob< Fran puts the brass lamp in the oak chest.
+bob> examine chest
+bob< oak chest (#19), owned by Wizard.
+bob< A heavy oak chest with an iron lock.
+bob< Contents: a brass lamp.
+fran> close chest
+fran< You close the oak chest.
+bob< Fran closes the oak chest.
+bob> examine chest
+bob< oak chest (#19), owned by Wizard.
+bob< A heavy oak chest with an iron lock.
+bob< The oak chest is closed.
+
+# A room lists its exits on a line of their own, by name.
+bob> examine here
+bob< first room (#14), owned by Wizard.
+bob< A plain room with a doorway to the north.
+bob< Contents: Wizard, an oak chest, Fran and Bob.
+bob< Exits: north.
+bob> examine north
+bob< north (#16), owned by Wizard.
+bob< Contents: nothing.
+
+# The container's messages for a phrase that names nothing.
+fran> open chest
+fran< You open the oak chest.
+fran< Inside you see a brass lamp.
+bob< Fran opens the oak chest.
+fran> take sword from chest
+fran< There is no sword in the oak chest.
+fran> take the sword from the chest
+fran< The oak chest doesn't hold the sword.
+fran> put sword in chest
+fran< You don't have any sword.
+fran> put the sword in the chest
+fran< You don't have the sword.
+fran> put in chest
+fran< Put what in the oak chest?
+# The lamp is inside the chest, out of Bob's reach, so his phrase matches
+# nothing. Once it is on the floor, it matches and the message names it.
+bob> put lamp in chest
+bob< You don't have any lamp.
+fran> take lamp from chest
+fran< You take the brass lamp from the oak chest.
+bob< Fran takes the brass lamp from the oak chest.
+fran> drop lamp
+fran< You drop the brass lamp.
+bob< Fran drops the brass lamp.
+bob> put lamp in chest
+bob< You don't have the brass lamp.

@@ -1,0 +1,82 @@
+# Renaming players (design §4.4, "Players' names", and §9.2, "Names"): a
+# player owns themselves but may not change their own name or aliases,
+# because connect, page and whisper find players by them. Only a wizard may
+# rename a player, with @set, and the name rules apply to a wizard's change
+# too: one word, 2 to 20 characters, not me or here, and unique among every
+# player's names and aliases.
+
+@player Fran secret
+@player Bob secret2
+@player Ada secret3 wizard
+@player Carol secret4
+@login Fran secret
+@login Bob secret2
+@login Ada secret3
+@flush fran
+@flush bob
+@flush ada
+
+# A player can still change their other properties, but not their name or
+# aliases, so they cannot pose as another player.
+fran> @set me.name to "Robert"
+fran< Only a wizard may change a player's name.
+fran> @set me.aliases to ["Bob"]
+fran< Only a wizard may change a player's aliases.
+fran> @set me.description to "A tall person."
+fran< Set.
+fran> examine me
+fran< Fran (#20), owned by Fran.
+fran< A tall person.
+fran< Contents: nothing.
+
+# A wizard renames a player, here Carol (#23), who is not connected, and
+# the name rules still apply.
+ada> @set #23.name to "Bob"
+ada< There is already a player named Bob.
+ada> @set #23.name to "bob"
+ada< There is already a player named bob.
+ada> @set #23.name to "C"
+ada< A player's name must be 2 to 20 characters long.
+ada> @set #23.name to "here"
+ada< "here" is a word the parser uses, so it cannot be a player's name.
+ada> @set #23.name to "Carol Ann"
+ada< A player's name may use only letters, digits, - and _.
+ada> @set #23.name to "2Carol"
+ada< A player's name may not start with a digit.
+ada> @set #23.aliases to ["Caro", "fran"]
+ada< There is already a player named fran.
+ada> @set #23.name to "Caroline"
+ada< Set.
+ada> @set #23.aliases to ["Caro"]
+ada< Set.
+
+# Recapitalizing one's own name, or an alias equal to it, is no clash.
+ada> @set #23.name to "CAROLINE"
+ada< Set.
+ada> @set #23.name to "Caroline"
+ada< Set.
+
+# Nobody else may now use the new name or the alias.
+ada> @set #21.aliases to ["caro"]
+ada< There is already a player named caro.
+
+# page finds the player by the new name and by the alias.
+fran> page Caroline Hello.
+fran< Caroline is not connected.
+fran> page caro Hello.
+fran< Caroline is not connected.
+fran> page Carol Hello.
+fran< There is no player named Carol.
+
+# connect takes the new name and the alias, and not the old name.
+@connect anon
+anon> connect Carol secret4
+anon< Either that player does not exist, or has a different password.
+anon> connect caro secret4
+anon< *** Connected ***
+anon< first room
+anon< A plain room with a doorway to the north.
+anon< You see Wizard, a brass lamp, an oak chest, Fran, Bob and Ada here.
+fran< Caroline has connected.
+bob< Caroline has connected.
+ada< Caroline has connected.

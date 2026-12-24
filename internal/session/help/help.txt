@@ -128,7 +128,9 @@ Shows an action to everyone in the room: ":waves" shows "Fran waves".
 == whisper ==
 whisper <words> to <player>
 
-Says something that only one player in the room hears.
+Says something that only one player in the room hears. The player comes
+last, after "to", so the words may contain any others, even "to". A player
+who is not connected gets nothing, and you are told so.
 
 == @option option width colour color ==
 @option

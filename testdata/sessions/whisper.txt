@@ -1,0 +1,56 @@
+# whisper, a built-in without @ (design §9.3, decided Dec 24, 2026): it
+# takes the player from after the last "to", so the words may hold any
+# preposition, and it sends nothing to a player who is not connected.
+
+@player Fran secret
+@player Bob secret2
+@player Michelle secret3
+@player Carol secret4
+@login Fran secret
+@login Bob secret2
+@login Michelle secret3
+@flush fran
+@flush bob
+@flush michelle
+
+fran> whisper Meet me by the gate to Bob
+fran< You whisper, "Meet me by the gate" to Bob.
+bob< Fran whispers, "Meet me by the gate"
+michelle<.
+
+# Prepositions, "to" included, belong to the words.
+fran> whisper The key is in the garden, next to the gate, to bob
+fran< You whisper, "The key is in the garden, next to the gate," to Bob.
+bob< Fran whispers, "The key is in the garden, next to the gate,"
+michelle<.
+fran> whisper Look at this at Bob
+fran< You whisper, "Look at this" to Bob.
+bob< Fran whispers, "Look at this"
+
+# Carol is in the room but not connected, so nothing is sent.
+fran> whisper hello to Carol
+fran< Carol is not connected.
+
+# The other replies.
+fran> whisper
+fran< Usage: whisper <message> to <player>
+fran> whisper hello Bob
+fran< Whisper to whom?
+fran> whisper to Bob
+fran< Whisper what?
+fran> whisper hello to me
+fran< You can't whisper to yourself.
+fran> whisper hello to chest
+fran< The oak chest can't hear you.
+fran> whisper hello to Zed
+fran< I see no Zed here.
+michelle> north
+michelle< garden
+michelle< A small walled garden, with a gate to the south.
+michelle< You see nothing here.
+fran< Michelle leaves north.
+bob< Michelle leaves north.
+fran> whisper hello to Michelle
+fran< Michelle is not here.
+bob<.
+michelle<.

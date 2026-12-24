@@ -21,7 +21,7 @@ A room shows itself in three parts:
 
 People appear in that list even when they are not connected, because a player who leaves stays in the world (see [Connecting](01-connecting.md#leaving)). Here, Wizard and Bob are players, and the brass lamp and the oak chest are things.
 
-The list does not include the room's exits, the ways out. A room's description is where you find them: this room's "doorway to the north" means that you can go north. `examine here` lists everything in the room, the exits included, if a description leaves you unsure.
+The list does not include the room's exits, the ways out. A room's description is where you find them: this room's "doorway to the north" means that you can go north. If a description leaves you unsure, `examine here` lists the room's exits on a line of their own (see [Examining](#examining)).
 
 You see the room the same way each time you arrive somewhere, and when you connect, so you need to type `look` only to see it again, for example after a long conversation has scrolled it away.
 
@@ -43,7 +43,7 @@ You see nothing special about Bob.
 
 `look me` shows your own description, which is what others see when they look at you; [Your character](02-your-character.md#describing-yourself) shows how to write it.
 
-Type the thing's name straight after `look`: the server does not understand `look at lamp` yet, and answers "I don't understand that."
+You can type `look at lamp` too, if that comes more naturally.
 
 ### Naming things
 
@@ -70,6 +70,16 @@ Contents: nothing.
 ```
 
 The first line gives the thing's name, its number in the world and the player who owns it, usually whoever made it. Then come its description, if it has one, and what is inside it. Every object in a world has a number like `#18`, which never changes and is never given to anything else, and some commands accept a number in place of a name. `examine me` shows your own number.
+
+A closed container keeps what is inside it to itself until it is opened, so `examine` says "The oak chest is closed." in place of the "Contents" line. A room lists its exits on a line of their own after the people and things in it:
+
+```text
+> examine here
+first room (#14), owned by Wizard.
+A plain room with a doorway to the north.
+Contents: Wizard, a brass lamp, an oak chest, Ada and Bob.
+Exits: north.
+```
 
 ## Moving between rooms
 

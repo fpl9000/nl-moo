@@ -420,8 +420,10 @@ func (w *World) SetFlags(obj ObjID, flags ObjFlags) error {
 
 // SetName replaces obj's Name, the built-in name property of §4.2. The name
 // must not be empty or only white space, which is what the validator's
-// check of a write to name also requires. Like every mutator here it checks
-// no permissions (CheckWriteProp decides who may write name).
+// check of a write to name also requires, and a player's new name must
+// follow the rules for players' names (PlayerNameProblem; §9.2, "Names"),
+// whoever changes it. Like every mutator here it checks no permissions
+// (CheckWriteProp decides who may write name: for a player, only a wizard).
 func (w *World) SetName(obj ObjID, name string) error {
 	o, err := w.live(obj)
 	if err != nil {
@@ -430,6 +432,11 @@ func (w *World) SetName(obj ObjID, name string) error {
 	if strings.TrimSpace(name) == "" {
 		return fmt.Errorf("%w: the name of %v cannot be empty", ErrBadValue, obj)
 	}
+	if o.Flags.Has(FlagPlayer) {
+		if why := w.PlayerNameProblem(obj, name); why != "" {
+			return fmt.Errorf("%w: %s", ErrBadName, why)
+		}
+	}
 	o = w.own(o)
 	o.Name = name
 	return nil
@@ -437,11 +444,17 @@ func (w *World) SetName(obj ObjID, name string) error {
 
 // SetAliases replaces obj's Aliases, the built-in aliases property of §4.2.
 // An empty list is stored as nil, so "no aliases" has one representation.
-// It checks no permissions.
+// Each alias of a player must follow the rules for players' names
+// (PlayerNameProblem; §9.2, "Names"). It checks no permissions.
 func (w *World) SetAliases(obj ObjID, aliases []string) error {
 	o, err := w.live(obj)
 	if err != nil {
 		return err
+	}
+	if o.Flags.Has(FlagPlayer) {
+		if why := w.playerNamesProblem(obj, aliases); why != "" {
+			return fmt.Errorf("%w: %s", ErrBadName, why)
+		}
 	}
 	o = w.own(o)
 	o.Aliases = cloneOrNil(aliases)

@@ -12,7 +12,7 @@ package session
 // (§9.1, "Built-in commands come first"). They are the account commands of
 // §9.2 (@make-player, @wizard, @unwizard, @programmer, @unprogrammer,
 // @password and @newpassword), the session setting @option, and the
-// built-ins without @: page, who, quit and help. The table of built-ins
+// built-ins without @: page, whisper, who, quit and help. The table of built-ins
 // below also lists M7's building commands, which are in building.go,
 // show.go and program.go.
 //
@@ -71,6 +71,7 @@ func init() {
 		"@props":       (*Session).props,
 		"@program/raw": (*Session).programRaw,
 		"page":         (*Session).page,
+		"whisper":      (*Session).whisper,
 		"who":          (*Session).whoCommand,
 		"quit":         (*Session).quit,
 		"help":         (*Session).help,

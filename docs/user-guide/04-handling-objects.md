@@ -97,7 +97,7 @@ You put the brass lamp in the oak chest.
 The oak chest is closed.
 ```
 
-A container cannot be put inside itself: "You can't put the oak chest inside itself."
+A container cannot be put inside itself: "You can't put the oak chest inside itself." If you are not carrying the thing, you get "You don't have the brass lamp.", or "You don't have any sword." when nothing near you has that name.
 
 ### Taking things out
 
@@ -126,7 +126,7 @@ The room sees "Ada takes the brass lamp from the oak chest." If the container ho
 There is no sword in the oak chest.
 ```
 
-A closed container gets "The oak chest is closed." To see what is in a container without taking anything out, open it: opening shows what is inside.
+With "the", the reply is "The oak chest doesn't hold the sword." A closed container gets "The oak chest is closed." To see what is in a container without taking anything out, open it: opening shows what is inside.
 
 ### Carrying a container
 

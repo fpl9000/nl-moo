@@ -113,7 +113,11 @@ func (w *World) CheckReadProp(p PlayerID, obj ObjID, name string) error {
 // is LambdaMOO's behavior and is what lets a prototype keep state on its
 // children that the children's owners cannot tamper with.
 //
-// "name" and "aliases" are writable by whoever controls the object. The
+// "name" and "aliases" are writable by whoever controls the object, except
+// that only a wizard may change a player's name or aliases, though players
+// own themselves (§4.4, "Players' names"), because connect, page and whisper
+// find players by them, so a player who could change their own could pose
+// as someone else. The
 // structural attributes and the read-only quota are never writable as
 // properties, by anyone: they change only through their own operations, so
 // this returns ErrNotWritable.
@@ -130,6 +134,12 @@ func (w *World) CheckWriteProp(p PlayerID, obj ObjID, name string) error {
 		return err
 	}
 	if builtinFieldNames[name] {
+		if o.Flags.Has(FlagPlayer) {
+			if w.IsWizard(p) {
+				return nil
+			}
+			return deny(p, fmt.Sprintf("change the %s of the player %v, which only wizards may change", name, obj))
+		}
 		if w.Controls(p, o.Owner) {
 			return nil
 		}
