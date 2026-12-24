@@ -17,12 +17,13 @@
 #
 #   - "latest" runs on every push to main that starts a run (every merged
 #     pull request that changes the program or its tests). It moves a tag
-#     named "latest" to the pushed commit and refreshes a GitHub pre-release
-#     of the same name with the new executables, so the newest build can
-#     always be downloaded without anyone creating a tag. A merge that only
-#     touches documentation starts no run, so "latest" stays on the last
-#     commit that changed the program; its executables are the same ones a
-#     rebuild would make. The workflow moves the tag itself, with its own
+#     named "latest" to the pushed commit and replaces the GitHub pre-release
+#     of the same name with a new one holding the new executables, so the
+#     newest build can always be downloaded without anyone creating a tag,
+#     and the release page's date shows when that build was made. A merge
+#     that only touches documentation starts no run, so "latest" stays on the
+#     last commit that changed the program; its executables are the same ones
+#     a rebuild would make. The workflow moves the tag itself, with its own
 #     token, because pushing a tag isn't possible from every place changes
 #     are made.
 #
@@ -365,7 +366,7 @@ jobs:
             echo "created tag $TAG at $GITHUB_SHA"
           fi
 
-      - name: Create or refresh the latest pre-release
+      - name: Replace the latest pre-release
         if: steps.head.outputs.fresh == 'true'
         run: |
           cd dist
@@ -375,29 +376,35 @@ jobs:
           cat SHA256SUMS
 
           # The release description: which commit this build is, when it was
-          # built, and where the milestone builds are. It is rewritten on
-          # every refresh.
+          # built, and where the milestone builds are. It is written anew for
+          # every build.
           short=${GITHUB_SHA:0:7}
           when=$(date -u '+%Y-%m-%d %H:%M UTC')
           cat > notes.md <<NOTES
-          The newest build of \`main\`, rebuilt by CI every time a change is merged. It replaces the files here each time, so it is not a stable checkpoint: for those, use a milestone or version release.
+          The newest build of \`main\`, rebuilt by CI every time a change is merged. It is replaced each time, so it is not a stable checkpoint: for those, use a milestone or version release.
 
           Built from commit [\`$short\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) on $when, in [this CI run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
           NOTES
           cat notes.md
 
+          # Delete the previous "latest" release, if there is one, and create
+          # a new one. Editing the old release in place would replace its
+          # files and notes, but GitHub would go on showing the date it was
+          # first published, so the page would look as if nothing had been
+          # built since. A new release carries today's date. Without
+          # --cleanup-tag, deleting the release leaves the "latest" tag in
+          # place, already moved to this commit by the step above. For the
+          # few seconds between the two commands there is no "latest"
+          # release to download.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+            echo "deleted the previous $TAG release"
+          fi
+
           # --prerelease and --latest=false keep this release from being
           # shown as the repository's "Latest" release, a label that stays
           # with the newest milestone or version release. (GitHub never gives
           # that label to a pre-release, but saying so costs nothing.)
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            # Replace the files (--clobber overwrites same-named ones) and the
-            # notes. The tag already points here, so the release follows it.
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber nl-moo-* SHA256SUMS
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --prerelease --latest=false --draft=false --notes-file notes.md
-          else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --prerelease --latest=false --title "nl-moo latest (main)" \
-              --notes-file notes.md nl-moo-* SHA256SUMS
-          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --prerelease --latest=false --title "nl-moo latest (main)" \
+            --notes-file notes.md nl-moo-* SHA256SUMS
