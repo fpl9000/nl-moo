@@ -35,8 +35,8 @@ func TestShippedMethodBits(t *testing.T) {
 			}
 		}
 	}
-	if n != 26 { // 21 from M5 and M6, M7's four command methods on #7, and #6's examine
-		t.Errorf("%d shipped methods, want 26", n)
+	if n != 25 { // 21 from M5 and M6, M7's four command methods on #7, #6's examine, less whisper, now a built-in
+		t.Errorf("%d shipped methods, want 25", n)
 	}
 	f.method(t, f.lamp, f.fran, "rub", "this none none", 0, `{}`, `{"v": 1, "cases": [], "else": {"result": "ok"}}`)
 	m, _, err := f.w.LookupMethod(f.lamp, "rub")

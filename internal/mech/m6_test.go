@@ -177,25 +177,6 @@ func TestSpeech(t *testing.T) {
 	if m := res.Segments[0].Messages[0]; m.Kind != "emote" || m.Words != "grins." {
 		t.Errorf("emote: kind %q words %q", m.Kind, m.Words)
 	}
-
-	wh := func(words string, iobj world.ObjID) cmd {
-		return cmd{this: f.fran, verb: "whisper", iobj: iobj, prep: "to", args: map[string]string{"dobjstr": words}}
-	}
-	res = f.do(t, f.fran, wh("the chest is unlocked", f.michelle))
-	expect(t, res, mech.Done,
-		r(f.michelle)+`: Fran whispers, "the chest is unlocked"`,
-		r(f.fran)+`: You whisper, "the chest is unlocked" to Michelle.`)
-	for _, m := range res.Segments[0].Messages {
-		if m.Kind != "" {
-			t.Errorf("a whisper is speech: %+v", m)
-		}
-	}
-	expect(t, f.do(t, f.fran, wh("hi", 0)), mech.Refused, r(f.fran)+": Whisper to whom?")
-	expect(t, f.do(t, f.fran, wh("hi", f.fran)), mech.Refused, r(f.fran)+": You can't whisper to yourself.")
-	expect(t, f.do(t, f.fran, wh("hi", f.chest)), mech.Refused, r(f.fran)+": The oak chest can't hear you.")
-	expect(t, f.do(t, f.fran, wh("", f.michelle)), mech.Refused, r(f.fran)+": Whisper what?")
-	must(t, f.w.Move(f.michelle, f.hall))
-	expect(t, f.do(t, f.fran, wh("hi", f.michelle)), mech.Refused, r(f.fran)+": Michelle is not here.")
 }
 
 // TestHasFlagProgrammer: has_flag(x, "programmer") reads the Programmer

@@ -63,22 +63,21 @@ Ada whispers, "Meet me by the gate"
 
 and nobody else in the room sees anything. The player must be in the same room as you; to reach someone elsewhere, page them instead (below).
 
-`whisper` finds where your words end by looking for the first word that it treats as joining two parts of a command, and for a whisper that word must be `to`. So a whisper fails if its words contain one of those joining words before the `to` that names the player: a "to" of their own, or another such as "in", "on", "at", "with", "for", "about", "from", "is" or "as":
+The player's name comes last, after `to`, so your words may contain anything, even another "to":
 
 ```text
-> whisper The key is in the garden to Bob
-I see no key here.
+> whisper The key is in the garden, next to the gate, to Bob
+You whisper, "The key is in the garden, next to the gate," to Bob.
 ```
-
-If your message needs one of those words, page it instead: a page is just as private, and it reaches someone standing beside you as well as someone far away.
 
 Other replies from `whisper`:
 
 - **"You can't whisper to yourself."** You named yourself.
 - **"The brass lamp can't hear you."** You named something that is not a player.
 - **"Whisper what?"** You gave a player but no words.
-
-A whisper to a player in the room who is not connected is sent, but nobody reads it. `who`, below, shows who is connected.
+- **"Whisper to whom?"** Your line did not end with `to` and a player.
+- **"Bob is not here."** Bob is in another room, so page them instead.
+- **"Carol is not connected."** Carol is in the room but not connected, so nothing is sent. `who`, below, shows who is connected.
 
 ## Paging
 
@@ -95,7 +94,7 @@ Ada has gone north into the garden, and Bob, still in the first room, sees:
 Ada pages, "Come and see the garden."
 ```
 
-and nobody else sees anything. Unlike `whisper`, `page` takes the player's name first and everything after it as the message, so your message can contain any words at all.
+and nobody else sees anything. Unlike `whisper`, `page` takes the player's name first and everything after it as the message.
 
 A page reaches only a player who is connected. If they are not, nothing is sent and you are told so:
 

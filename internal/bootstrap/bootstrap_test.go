@@ -36,7 +36,7 @@ var shippedMethods = map[world.ObjID]string{
 	4: "go",
 	5: "drop give take",
 	6: "accept close examine lock open put remove unlock",
-	7: "@create @describe @pronouns @set accept emote inventory say whisper",
+	7: "@create @describe @pronouns @set accept emote inventory say",
 }
 
 func TestHierarchy(t *testing.T) {
