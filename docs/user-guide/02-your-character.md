@@ -2,6 +2,12 @@
 
 This chapter is about your player: its name, its password, the pronouns the world uses for you, and the description other people read when they look at you. It also covers the settings of your connection, such as how wide the server wraps its lines, and how to find help without leaving the world.
 
+## Commands that start with `@`
+
+Many of the commands in this chapter start with `@`, such as `@password`, `@describe` and `@option`. The `@` is part of the command, so you type it. It marks a command that works on the world from outside the story: looking after your account and your connection, building things, programming them, reading what other people have built, and deciding who may change what. Commands without it are things your character does inside the story, such as `look`, `take`, `go`, `say` and `page`, along with `who`, `help` and `quit`. Most MOOs follow the same convention, so it will serve you in other worlds too.
+
+The thing a command acts on can be part of the world either way. `take lamp` and `@describe lamp as A shiny lamp.` both act on the same brass lamp, but taking it is something your character does, which other people in the room see happen, while describing it, which only the lamp's owner may do, changes what the lamp is, from outside the story.
+
 ## Your name
 
 Your player's name is how everyone else in the world sees you and how they reach you: it is what they type to give you something, whisper to you or page you. A name is one word of 2 to 20 letters, digits, `-` and `_`, and must not start with a digit. It must differ from every other player's name and other names, ignoring capitals, so `Ada` and `ada` cannot both exist. Two words have special meanings in commands and cannot be names: `me`, which always means yourself, and `here`, which always means the room you are in.
