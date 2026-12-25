@@ -11,7 +11,7 @@ Chapters 1 to 5 are written, and describe the server as it stands at milestone M
 1. **[Connecting](01-connecting.md)**. Choosing a client (a telnet program, a MUD client or an SSH client) and connecting with each; making Windows' own telnet client show what you type; the login banner; `connect`, and `create` where a world allows strangers to make their own players; what "Connected from elsewhere." means; leaving with `quit`; and how to read the examples in this guide.
     - Design: §9.2 ("Accounts" and "Connections"), §13.4.
     - Milestones: built in M6 and M6b; M15 adds catching up on what happened while you were disconnected.
-2. **[Your character](02-your-character.md)**. What a player name may be; changing your password with `@password`; setting your pronouns with `@pronouns`; describing yourself with `@describe me`; session settings such as `@option width=` and `@option colour=`; and finding help with `help` and `help <topic>`.
+2. **[Your character](02-your-character.md)**. What the `@` at the start of some commands means; what a player name may be; changing your password with `@password`; setting your pronouns with `@pronouns`; describing yourself with `@describe me`; session settings such as `@option width=` and `@option colour=`; and finding help with `help` and `help <topic>`.
     - Design: §9.2, §9.3 ("Built-ins without `@`" and the four command methods).
     - Milestones: built in M6 and M7.
 3. **[Looking and moving around](03-looking-and-moving.md)**. Reading a room with `look`; looking at people and things; walking through an exit by typing its name, such as `north` or `n`, or with `go`; and what you see when you arrive somewhere.
@@ -30,6 +30,7 @@ Chapters 1 to 5 are written, and describe the server as it stands at milestone M
     - Design: §1, §7 (in outline only), §9.2 ("Latency needs narrating"), §12.5, §15.1.
     - Milestones: M9 runs the first such object; M10 adds daily allowances and second checks for careful objects; M11 and M12 let objects call one another and react to events.
 8. **Building** (`08-building.md`). Your object quota and `@quota`; making things with `@create`; describing them with `@describe`; setting their properties with `@set`; making rooms and exits with `@dig`; who may change what, and `@perms`; changing an object's parent with `@chparent`; destroying objects with `@recycle`; and reading what others have built with `@show`, `@props` and `@methods`.
+    - Note: nearly every command in this chapter starts with `@`, so the chapter should refer back to [Commands that start with `@`](02-your-character.md#commands-that-start-with-) in chapter 2 rather than explain the prefix again.
     - Design: §12.1, §12.2, §12.5, §4.1 to §4.4 (in outline), §9.3.
     - Milestones: built in M7; M12 adds rooms and objects that react to arrivals, departures and speech.
 9. **Programming objects** (`09-programming.md`). Becoming a programmer; what a method is; writing a natural-language method in conversation with the Programmer using `@program`; what a contract is, in a builder's terms, and why the Programmer proposes one; care levels; trying a method safely with `@dryrun`; your building allowance; and removing methods and properties with `@rmmethod` and `@rmprop`.
