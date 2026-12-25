@@ -14,6 +14,7 @@ This repository is at milestone **M8**. M0 to M7 built a playable world with no 
 - [`docs/README.md`](docs/README.md) is the index of the documentation folder. It holds a user guide for players, whose first five chapters (connecting, your character, looking and moving around, handling objects, and talking) are written, and the outline of a wizard guide for the people who run a world; the remaining chapters will be written once milestones M9 to M15 have settled the commands they describe. It also holds the conventions for writing them.
 - [`docs/decisions.md`](docs/decisions.md) is a running log of decisions made along the way, including answers to the specification gaps the plan lists.
 - The design itself is [`llm-moo-design-v2.md`](https://github.com/fpl9000/ai-docs/blob/main/llm-moo-design-v2.md) in the `fpl9000/ai-docs` repository. Section references such as §7.4 in the plan point into it.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) says how bugs are tracked: as [GitHub issues](https://github.com/fpl9000/nl-moo/issues), with feature ideas kept in the design instead.
 
 ## Downloading a build
 

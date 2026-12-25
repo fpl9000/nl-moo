@@ -1,0 +1,9 @@
+# Settings for the repository's New issue page. Blank issues stay allowed so
+# that a documentation or CI problem that doesn't fit the bug form can still
+# be reported. The contact link sends feature ideas to the design instead,
+# since issues are for bugs only (see CONTRIBUTING.md).
+blank_issues_enabled: true
+contact_links:
+  - name: Feature idea
+    url: https://github.com/fpl9000/ai-docs/blob/main/llm-moo-design-v2.md
+    about: New features are planned in the design's list of future enhancements (§18), not in issues.
