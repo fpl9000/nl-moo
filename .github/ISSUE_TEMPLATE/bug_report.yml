@@ -1,0 +1,64 @@
+# GitHub issue form for bug reports. GitHub shows this form when someone
+# chooses "Bug report" on the repository's New issue page, and the labels
+# below are added to the issue it creates. CONTRIBUTING.md says what the
+# labels mean and how bugs are tracked. Issues opened through the API (as AI
+# agents do) skip the form, so CONTRIBUTING.md asks for the same fields there.
+name: Bug report
+description: Something in NL-MOO, its documentation or its CI does the wrong thing.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Issues here are for bugs only; ideas for new features go in the design's list of future enhancements (§18 of [llm-moo-design-v2.md](https://github.com/fpl9000/ai-docs/blob/main/llm-moo-design-v2.md)). See [CONTRIBUTING.md](https://github.com/fpl9000/nl-moo/blob/main/CONTRIBUTING.md) for how bugs are handled.
+
+        Please don't paste passwords or API keys. Write `<password>` in their place.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, step by step, starting from a fresh world if you can (`nl-moo init`, or `nl-moo init -demo`). For a problem in the world, paste the session, with the lines you typed starting with `> `.
+      placeholder: |
+        1. nl-moo init -demo world.db
+        2. nl-moo serve world.db
+        3. Connect with telnet and type:
+           > look
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen, and where that's written down if it is (a chapter of the user guide, a section of the design, `help`).
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead. Copy the server's output exactly, and any lines from its log that look related.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The whole line that `nl-moo -version` prints (on Windows, `.\nl-moo.exe -version`), or the commit you built from.
+      placeholder: nl-moo Milestone-M4-41-g87bd4c4 (go1.27.5, windows/amd64)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: The system the server ran on, and the client you connected with if that matters (Windows telnet, PuTTY, OpenSSH, a MUD client).
+      placeholder: Windows 11, server connected to with PuTTY in Telnet mode
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Settings from `nl-moo.toml` that matter, how often it happens, or anything else that might help.
+    validations:
+      required: false
