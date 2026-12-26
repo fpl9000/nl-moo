@@ -35,6 +35,7 @@ import (
 	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/contract"
 	"github.com/fpl9000/nl-moo/internal/engine"
+	"github.com/fpl9000/nl-moo/internal/exec"
 	"github.com/fpl9000/nl-moo/internal/session"
 	"github.com/fpl9000/nl-moo/internal/sshserver"
 	"github.com/fpl9000/nl-moo/internal/store"
@@ -64,7 +65,10 @@ type Server struct {
 	Engine   *engine.Engine
 	Store    *RecordingStore
 	Demo     bootstrap.Demo
-	srv      *session.Server
+	// NL is the orchestrator that runs the server's natural-language
+	// methods.
+	NL  *exec.Orchestrator
+	srv *session.Server
 
 	mu       sync.Mutex
 	nextGen  int // for generated passwords
@@ -83,6 +87,13 @@ type Options struct {
 	// SSHTimeout, if set, is the SSH listener's timeout for a handshake,
 	// for asking for a shell and for one write (sshserver.Options).
 	SSHTimeout time.Duration
+	// Interp, if set, interprets natural-language methods (M9), such as a
+	// Scripted interpreter or a replay Cassette. nil runs every NL method
+	// as a server with no API key does: its fallback rule, if any.
+	Interp exec.Interpreter
+	// NLTimeout, if set, replaces the orchestrator's 30-second timeout for
+	// one inference.
+	NLTimeout time.Duration
 }
 
 // StartServer starts a server for the test and stops it when the test ends.
@@ -123,8 +134,9 @@ func StartServer(t testing.TB, opt Options) *Server {
 		opt.Config(&cfg)
 	}
 	s := &Server{Engine: eng, Store: st, Demo: demo}
+	s.NL = &exec.Orchestrator{Engine: eng, Store: st, Interp: opt.Interp, Timeout: opt.NLTimeout}
 	srv, err := session.NewServer(session.Options{
-		Engine: eng, Store: st, Bus: b, Config: cfg, Log: nil,
+		Engine: eng, Store: st, Bus: b, Config: cfg, Log: nil, NL: s.NL,
 		Hash: FakeHash, Verify: FakeVerify, Now: opt.Now,
 		Generate: func() (string, error) {
 			s.mu.Lock()

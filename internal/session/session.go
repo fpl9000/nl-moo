@@ -16,6 +16,7 @@ import (
 
 	"github.com/fpl9000/nl-moo/internal/bus"
 	"github.com/fpl9000/nl-moo/internal/engine"
+	"github.com/fpl9000/nl-moo/internal/exec"
 	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/parser"
 	"github.com/fpl9000/nl-moo/internal/world"
@@ -64,6 +65,14 @@ type Session struct {
 	// pending, only the session loop's goroutine uses it.
 	collecting *collector
 
+	// busy is set while a natural-language method the player started is
+	// running (M9). The session goroutine then reads no new lines, so a
+	// command typed meanwhile waits its turn, but it keeps delivering
+	// output, so the player still sees what others do. nlDone receives
+	// when the run ends. Only the session goroutine touches busy.
+	busy   bool
+	nlDone chan struct{}
+
 	done      chan struct{} // closed by close
 	closeOnce sync.Once
 }
@@ -73,7 +82,8 @@ func newSession(srv *Server, t Transport, preauth world.ObjID) *Session {
 	if host, _, err := net.SplitHostPort(remote); err == nil {
 		remote = host
 	}
-	return &Session{srv: srv, t: t, remote: remote, preauth: preauth, player: world.Nothing, done: make(chan struct{})}
+	return &Session{srv: srv, t: t, remote: remote, preauth: preauth, player: world.Nothing, done: make(chan struct{}),
+		nlDone: make(chan struct{}, 1)}
 }
 
 // close ends the session: its connection closes, which ends its reader, and
@@ -197,10 +207,16 @@ func (s *Session) run() {
 	s.mu.Unlock()
 	defer s.srv.logout(s)
 	for {
+		in := lines
+		if s.busy {
+			in = nil // no new command until the NL method has finished
+		}
 		select {
 		case <-s.done:
 			return
-		case line, ok := <-lines:
+		case <-s.nlDone:
+			s.busy = false
+		case line, ok := <-in:
 			if !ok {
 				return
 			}
@@ -369,11 +385,69 @@ func (s *Session) runLine(line string) {
 		}
 	}
 	if res.Status == mech.NeedsInference {
-		// The tree reached a natural-language method, which needs the
-		// interpreter that M8 adds. Until then the player reads the
-		// object's fizzle_msg, as for any method that cannot run.
-		s.tell(mech.RenderFizzle(res.Snapshot.World, pr.Cmd.This, p))
+		// The method is natural-language: the orchestrator runs it, off
+		// this goroutine, after the beat (M9).
+		if s.srv.opt.NL == nil {
+			s.tell(mech.RenderFizzle(res.Snapshot.World, pr.Cmd.This, p))
+			return
+		}
+		c := pr.Cmd
+		args := map[string]json.RawMessage{}
+		for k, v := range c.Args {
+			b, _ := json.Marshal(v)
+			args[k] = b
+		}
+		s.tell(beat(res.Snapshot.World, c))
+		s.startNL(exec.Request{This: c.This, Definer: c.Definer, Method: c.Method, Caller: p,
+			Dobj: c.Dobj, Iobj: c.Iobj, Prep: c.Prep, Args: args, Typed: true, Actor: p})
 	}
+}
+
+// startNL runs a natural-language method in a goroutine of its own and
+// marks the session busy until it ends, so that the player's next command
+// waits for it while output keeps flowing (§9.2, "Latency needs
+// narrating"). The method's prose, or its fizzle, reaches the player as
+// events, like any other command's.
+func (s *Session) startNL(req exec.Request) {
+	if !s.srv.trackNL() {
+		return // the server is shutting down
+	}
+	s.busy = true
+	go func() {
+		defer s.srv.wg.Done()
+		defer func() { s.nlDone <- struct{}{} }()
+		if _, err := s.srv.opt.NL.Run(s.srv.nlCtx, req); err != nil && s.srv.nlCtx.Err() == nil {
+			s.srv.fail(s, "running a natural-language method", err)
+		}
+	}()
+}
+
+// beat is the immediate deterministic line a player reads when their
+// command starts an inference, such as "You rub the brass lamp..." (§9.2,
+// "Latency needs narrating"; §16, step 1). It is built from the command's
+// own words and the objects it matched, with no inference: the verb as
+// typed, then the direct object, then the preposition and the indirect
+// object, each object named as {the(...)} names it.
+func beat(w *world.World, c *parser.Command) string {
+	phrase := func(id world.ObjID, typed string) string {
+		if id != world.Nothing {
+			if t := mech.RenderThe(w, id); t != "" {
+				return t
+			}
+		}
+		return typed
+	}
+	words := []string{"You", strings.ToLower(c.Args["verb"])}
+	if d := phrase(c.Dobj, c.Args["dobjstr"]); d != "" {
+		words = append(words, d)
+	}
+	if prep := c.Args["prepstr"]; prep != "" {
+		words = append(words, prep)
+		if i := phrase(c.Iobj, c.Args["iobjstr"]); i != "" {
+			words = append(words, i)
+		}
+	}
+	return strings.Join(words, " ") + "..."
 }
 
 // atLogin handles a line typed before login: connect, create, quit and

@@ -349,6 +349,16 @@ type versionMax struct {
 }
 
 // rowToMethod converts a methods row back to a Method.
+// versionToMethod decodes a method_versions.method value, the methods row
+// as JSON (methodRow), into the method it records.
+func versionToMethod(body string) (world.Method, error) {
+	var r methodRow
+	if err := json.Unmarshal([]byte(body), &r); err != nil {
+		return world.Method{}, fmt.Errorf("store: a method_versions row is not a methods row: %w", err)
+	}
+	return rowToMethod(r)
+}
+
 func rowToMethod(r methodRow) (world.Method, error) {
 	aliases, err := parseStrings(r.Aliases)
 	if err != nil {

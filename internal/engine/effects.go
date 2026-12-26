@@ -14,6 +14,7 @@ import (
 	"slices"
 
 	"github.com/fpl9000/nl-moo/internal/contract"
+	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
 
@@ -83,6 +84,14 @@ type EffectsRequest struct {
 	// Actor is who caused the events, for their actor column (§5): usually
 	// the player whose command started the invocation, or Nothing.
 	Actor world.ObjID
+	// RunAccept runs the destination's accept method before each move
+	// into anything but #-1 (§4.3, "Refusing a move"), as the evaluator
+	// does for a rule, with a fresh mech.Acceptor for each of the two
+	// validations; Input.Accept is then ignored. The messages of an
+	// accept that allowed a move are committed after the document's own,
+	// and EffectsResult.Accept reports what the accept methods did. The
+	// orchestrator sets it for every NL document (M9).
+	RunAccept bool
 }
 
 // EffectsResult is what CommitEffects decided.
@@ -105,6 +114,11 @@ type EffectsResult struct {
 	// Snapshot is the published state the writer decided against, or the
 	// one after the commit.
 	Snapshot *Snapshot
+	// Accept is the accept runner of the validation that decided the
+	// status, when the request set RunAccept: its executions, for the
+	// log, and its failure, when an accept method failed rather than
+	// refused. nil otherwise.
+	Accept *mech.Acceptor
 }
 
 // Revalidated reports whether the document was committed although its read
@@ -151,9 +165,10 @@ func (e *Engine) CommitEffects(ctx context.Context, req EffectsRequest) (*Effect
 	snap := req.Reads.Snapshot()
 	in := req.Input
 	in.State = snap.World
+	acc := e.acceptor(&in, req.RunAccept, snap.World)
 	first := contract.Validate(in)
 	if first.Verdict != contract.Accepted {
-		return &EffectsResult{Status: statusOf(first.Verdict), Outcome: first, Snapshot: snap}, nil
+		return &EffectsResult{Status: statusOf(first.Verdict), Outcome: first, Snapshot: snap, Accept: acc}, nil
 	}
 
 	v, err := e.submit(ctx, func() any {
@@ -161,6 +176,7 @@ func (e *Engine) CommitEffects(ctx context.Context, req EffectsRequest) (*Effect
 		r := &EffectsResult{Stale: cur.Stale(req.Reads), Snapshot: cur}
 		in := req.Input
 		in.State = cur.World
+		r.Accept = e.acceptor(&in, req.RunAccept, cur.World)
 		out := contract.Validate(in)
 		r.Outcome = out
 		if out.Verdict != contract.Accepted {
@@ -176,7 +192,11 @@ func (e *Engine) CommitEffects(ctx context.Context, req EffectsRequest) (*Effect
 			r.Status, r.Reason = StatusStale, why
 			return effectsOutcome{res: r}
 		}
-		events, err := effectEvents(cur.World, out, req.Input.Bindings.This, req.Actor)
+		segs := []segment{{this: req.Input.Bindings.This, effects: out.Effects, messages: out.Messages}}
+		if r.Accept != nil {
+			segs = append(segs, segmentsOf(r.Accept.Segments())...)
+		}
+		events, err := segmentEvents(cur.World, out.After, segs, req.Actor)
 		if err != nil {
 			return effectsOutcome{err: err}
 		}
@@ -192,6 +212,18 @@ func (e *Engine) CommitEffects(ctx context.Context, req EffectsRequest) (*Effect
 	}
 	o := v.(effectsOutcome)
 	return o.res, o.err
+}
+
+// acceptor sets in.Accept to a fresh accept runner for a validation
+// against w, when run is set, and returns the runner; it returns nil and
+// leaves in alone otherwise.
+func (e *Engine) acceptor(in *contract.Input, run bool, w *world.World) *mech.Acceptor {
+	if !run {
+		return nil
+	}
+	acc := mech.NewAcceptor(w, e.cfg.Rand)
+	in.Accept = acc.Func()
+	return acc
 }
 
 type effectsOutcome struct {
@@ -292,7 +324,17 @@ const (
 	EventEmoted        = "emoted"
 )
 
-// effectEvents builds the events of a committed document (§10), in order:
+// segment is what one stretch of one execution produced: its effects and
+// messages, resolved, and the object whose method produced them, which is
+// the "by" of its moves and the speaker of its speech. A document checked on
+// its own is one segment; a call tree (M5) is a list of them in call order.
+type segment struct {
+	this     world.ObjID
+	effects  []contract.ResolvedEffect
+	messages []contract.ResolvedMessage
+}
+
+// segmentEvents builds the events of a committed document (§10), in order:
 // one per effect that changes the world visibly, then the messages.
 //
 //   - create: object_created, with no audience, since the new object starts
@@ -310,26 +352,12 @@ const (
 //     payload lists the excluded players and the readers of personal
 //     texts, plus one recipient row for each personal text.
 //
-// base is the world the document was applied to, and out its outcome.
 // Events carry no time; the commit gives them its own.
-func effectEvents(base *world.World, out *contract.Outcome, this, actor world.ObjID) ([]world.Event, error) {
-	return segmentEvents(base, out.After, []segment{{this: this, effects: out.Effects, messages: out.Messages}}, actor)
-}
-
-// segment is what one stretch of one execution produced: its effects and
-// messages, resolved, and the object whose method produced them, which is
-// the "by" of its moves and the speaker of its speech. A document checked on
-// its own is one segment; a call tree (M5) is a list of them in call order.
-type segment struct {
-	this     world.ObjID
-	effects  []contract.ResolvedEffect
-	messages []contract.ResolvedMessage
-}
-
-// segmentEvents builds the events of a list of segments in call order, each
-// segment's effects and then its messages, as effectEvents describes. base
-// is the world before the first segment and after the world after the last;
-// a refusal's segments hold messages only, and after is base.
+//
+// It takes a list of segments in call order, each segment's effects and
+// then its messages. base is the world before the first segment and after
+// the world after the last; a refusal's segments hold messages only, and
+// after is base.
 func segmentEvents(base, after *world.World, segs []segment, actor world.ObjID) ([]world.Event, error) {
 	var events []world.Event
 	add := func(kind string, room, recipient world.ObjID, payload map[string]any) error {

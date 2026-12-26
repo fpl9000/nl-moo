@@ -65,6 +65,12 @@ type Store interface {
 	PutSnapshot(ctx context.Context, hash string, body []byte) error
 	// Snapshot reads back the body stored under hash.
 	Snapshot(ctx context.Context, hash string) ([]byte, error)
+	// MethodVersion reads back one saved version of a method from the
+	// method_versions table (§5): the whole methods row as it stood at
+	// that version, which is what rebuilding a past prompt needs ("Rebuilding
+	// a past prompt"). It returns an error wrapping ErrNotFound when no
+	// such version is kept.
+	MethodVersion(ctx context.Context, obj world.ObjID, name string, version int) (world.Method, error)
 	// EventsSince returns at most limit events whose Seq is greater than
 	// after, in order.
 	EventsSince(ctx context.Context, after int64, limit int) ([]world.Event, error)

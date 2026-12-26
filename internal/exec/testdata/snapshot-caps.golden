@@ -1,0 +1,2534 @@
+{
+  "names": {
+    "$thing": "#5"
+  },
+  "objects": {
+    "#100": {
+      "article": null,
+      "name": "widget 13.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#101": {
+      "article": null,
+      "name": "widget 13.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#102": {
+      "article": null,
+      "name": "widget 13.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#103": {
+      "article": null,
+      "name": "crate 14",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#104": {
+      "article": null,
+      "name": "widget 14.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#105": {
+      "article": null,
+      "name": "widget 14.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#106": {
+      "article": null,
+      "name": "widget 14.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#107": {
+      "article": null,
+      "name": "widget 14.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#108": {
+      "article": null,
+      "name": "widget 14.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#109": {
+      "article": null,
+      "name": "crate 15",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#110": {
+      "article": null,
+      "name": "widget 15.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#111": {
+      "article": null,
+      "name": "widget 15.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#112": {
+      "article": null,
+      "name": "widget 15.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#113": {
+      "article": null,
+      "name": "widget 15.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#114": {
+      "article": null,
+      "name": "widget 15.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#115": {
+      "article": null,
+      "name": "crate 16",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#116": {
+      "article": null,
+      "name": "widget 16.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#117": {
+      "article": null,
+      "name": "widget 16.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#118": {
+      "article": null,
+      "name": "widget 16.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#119": {
+      "article": null,
+      "name": "widget 16.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#120": {
+      "article": null,
+      "name": "widget 16.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#121": {
+      "article": null,
+      "name": "crate 17",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#122": {
+      "article": null,
+      "name": "widget 17.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#123": {
+      "article": null,
+      "name": "widget 17.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#124": {
+      "article": null,
+      "name": "widget 17.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#125": {
+      "article": null,
+      "name": "widget 17.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#126": {
+      "article": null,
+      "name": "widget 17.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#127": {
+      "article": null,
+      "name": "crate 18",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#128": {
+      "article": null,
+      "name": "widget 18.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#129": {
+      "article": null,
+      "name": "widget 18.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#130": {
+      "article": null,
+      "name": "widget 18.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#131": {
+      "article": null,
+      "name": "widget 18.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#132": {
+      "article": null,
+      "name": "widget 18.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#133": {
+      "article": null,
+      "name": "crate 19",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#134": {
+      "article": null,
+      "name": "widget 19.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#135": {
+      "article": null,
+      "name": "widget 19.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#136": {
+      "article": null,
+      "name": "widget 19.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#137": {
+      "article": null,
+      "name": "widget 19.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#138": {
+      "article": null,
+      "name": "widget 19.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#139": {
+      "article": null,
+      "name": "crate 20",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#140": {
+      "article": null,
+      "name": "widget 20.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#141": {
+      "article": null,
+      "name": "widget 20.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#142": {
+      "article": null,
+      "name": "widget 20.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#143": {
+      "article": null,
+      "name": "widget 20.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#144": {
+      "article": null,
+      "name": "widget 20.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#145": {
+      "article": null,
+      "name": "crate 21",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#151": {
+      "article": null,
+      "name": "crate 22",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#157": {
+      "article": null,
+      "name": "crate 23",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#163": {
+      "article": null,
+      "name": "crate 24",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#169": {
+      "article": null,
+      "name": "crate 25",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#175": {
+      "article": null,
+      "name": "long scroll",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#20": {
+      "article": null,
+      "name": "Fran",
+      "plural": false,
+      "pronouns": {
+        "obj": "them",
+        "plural_verbs": true,
+        "poss": "their",
+        "possp": "theirs",
+        "refl": "themselves",
+        "subj": "they"
+      },
+      "proper": true
+    },
+    "#25": {
+      "article": null,
+      "name": "crate 1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#26": {
+      "article": null,
+      "name": "widget 1.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#27": {
+      "article": null,
+      "name": "widget 1.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#28": {
+      "article": null,
+      "name": "widget 1.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#29": {
+      "article": null,
+      "name": "widget 1.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#30": {
+      "article": null,
+      "name": "widget 1.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#31": {
+      "article": null,
+      "name": "crate 2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#32": {
+      "article": null,
+      "name": "widget 2.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#33": {
+      "article": null,
+      "name": "widget 2.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#34": {
+      "article": null,
+      "name": "widget 2.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#35": {
+      "article": null,
+      "name": "widget 2.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#36": {
+      "article": null,
+      "name": "widget 2.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#37": {
+      "article": null,
+      "name": "crate 3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#38": {
+      "article": null,
+      "name": "widget 3.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#39": {
+      "article": null,
+      "name": "widget 3.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#40": {
+      "article": null,
+      "name": "widget 3.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#41": {
+      "article": null,
+      "name": "widget 3.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#42": {
+      "article": null,
+      "name": "widget 3.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#43": {
+      "article": null,
+      "name": "crate 4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#44": {
+      "article": null,
+      "name": "widget 4.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#45": {
+      "article": null,
+      "name": "widget 4.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#46": {
+      "article": null,
+      "name": "widget 4.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#47": {
+      "article": null,
+      "name": "widget 4.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#48": {
+      "article": null,
+      "name": "widget 4.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#49": {
+      "article": null,
+      "name": "crate 5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#5": {
+      "article": null,
+      "name": "generic thing",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#50": {
+      "article": null,
+      "name": "widget 5.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#51": {
+      "article": null,
+      "name": "widget 5.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#52": {
+      "article": null,
+      "name": "widget 5.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#53": {
+      "article": null,
+      "name": "widget 5.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#54": {
+      "article": null,
+      "name": "widget 5.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#55": {
+      "article": null,
+      "name": "crate 6",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#56": {
+      "article": null,
+      "name": "widget 6.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#57": {
+      "article": null,
+      "name": "widget 6.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#58": {
+      "article": null,
+      "name": "widget 6.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#59": {
+      "article": null,
+      "name": "widget 6.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#60": {
+      "article": null,
+      "name": "widget 6.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#61": {
+      "article": null,
+      "name": "crate 7",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#62": {
+      "article": null,
+      "name": "widget 7.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#63": {
+      "article": null,
+      "name": "widget 7.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#64": {
+      "article": null,
+      "name": "widget 7.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#65": {
+      "article": null,
+      "name": "widget 7.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#66": {
+      "article": null,
+      "name": "widget 7.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#67": {
+      "article": null,
+      "name": "crate 8",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#68": {
+      "article": null,
+      "name": "widget 8.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#69": {
+      "article": null,
+      "name": "widget 8.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#70": {
+      "article": null,
+      "name": "widget 8.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#71": {
+      "article": null,
+      "name": "widget 8.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#72": {
+      "article": null,
+      "name": "widget 8.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#73": {
+      "article": null,
+      "name": "crate 9",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#74": {
+      "article": null,
+      "name": "widget 9.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#75": {
+      "article": null,
+      "name": "widget 9.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#76": {
+      "article": null,
+      "name": "widget 9.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#77": {
+      "article": null,
+      "name": "widget 9.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#78": {
+      "article": null,
+      "name": "widget 9.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#79": {
+      "article": null,
+      "name": "crate 10",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#80": {
+      "article": null,
+      "name": "widget 10.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#81": {
+      "article": null,
+      "name": "widget 10.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#82": {
+      "article": null,
+      "name": "widget 10.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#83": {
+      "article": null,
+      "name": "widget 10.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#84": {
+      "article": null,
+      "name": "widget 10.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#85": {
+      "article": null,
+      "name": "crate 11",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#86": {
+      "article": null,
+      "name": "widget 11.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#87": {
+      "article": null,
+      "name": "widget 11.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#88": {
+      "article": null,
+      "name": "widget 11.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#89": {
+      "article": null,
+      "name": "widget 11.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#90": {
+      "article": null,
+      "name": "widget 11.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#91": {
+      "article": null,
+      "name": "crate 12",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#92": {
+      "article": null,
+      "name": "widget 12.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#93": {
+      "article": null,
+      "name": "widget 12.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#94": {
+      "article": null,
+      "name": "widget 12.3",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#95": {
+      "article": null,
+      "name": "widget 12.4",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#96": {
+      "article": null,
+      "name": "widget 12.5",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#97": {
+      "article": null,
+      "name": "crate 13",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#98": {
+      "article": null,
+      "name": "widget 13.1",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    },
+    "#99": {
+      "article": null,
+      "name": "widget 13.2",
+      "plural": false,
+      "pronouns": {
+        "obj": "it",
+        "plural_verbs": false,
+        "poss": "its",
+        "possp": "its",
+        "refl": "itself",
+        "subj": "it"
+      },
+      "proper": false
+    }
+  },
+  "reads": {
+    "#24.contents": [
+      "#25",
+      "#31",
+      "#37",
+      "#43",
+      "#49",
+      "#55",
+      "#61",
+      "#67",
+      "#73",
+      "#79",
+      "#85",
+      "#91",
+      "#97",
+      "#103",
+      "#109",
+      "#115",
+      "#121",
+      "#127",
+      "#133",
+      "#139",
+      "...and 6 more objects"
+    ],
+    "#24.contents[*:30].contents[*].name": [
+      {
+        "element": "#25",
+        "value": [
+          {
+            "element": "#26",
+            "value": "widget 1.1"
+          },
+          {
+            "element": "#27",
+            "value": "widget 1.2"
+          },
+          {
+            "element": "#28",
+            "value": "widget 1.3"
+          },
+          {
+            "element": "#29",
+            "value": "widget 1.4"
+          },
+          {
+            "element": "#30",
+            "value": "widget 1.5"
+          }
+        ]
+      },
+      {
+        "element": "#31",
+        "value": [
+          {
+            "element": "#32",
+            "value": "widget 2.1"
+          },
+          {
+            "element": "#33",
+            "value": "widget 2.2"
+          },
+          {
+            "element": "#34",
+            "value": "widget 2.3"
+          },
+          {
+            "element": "#35",
+            "value": "widget 2.4"
+          },
+          {
+            "element": "#36",
+            "value": "widget 2.5"
+          }
+        ]
+      },
+      {
+        "element": "#37",
+        "value": [
+          {
+            "element": "#38",
+            "value": "widget 3.1"
+          },
+          {
+            "element": "#39",
+            "value": "widget 3.2"
+          },
+          {
+            "element": "#40",
+            "value": "widget 3.3"
+          },
+          {
+            "element": "#41",
+            "value": "widget 3.4"
+          },
+          {
+            "element": "#42",
+            "value": "widget 3.5"
+          }
+        ]
+      },
+      {
+        "element": "#43",
+        "value": [
+          {
+            "element": "#44",
+            "value": "widget 4.1"
+          },
+          {
+            "element": "#45",
+            "value": "widget 4.2"
+          },
+          {
+            "element": "#46",
+            "value": "widget 4.3"
+          },
+          {
+            "element": "#47",
+            "value": "widget 4.4"
+          },
+          {
+            "element": "#48",
+            "value": "widget 4.5"
+          }
+        ]
+      },
+      {
+        "element": "#49",
+        "value": [
+          {
+            "element": "#50",
+            "value": "widget 5.1"
+          },
+          {
+            "element": "#51",
+            "value": "widget 5.2"
+          },
+          {
+            "element": "#52",
+            "value": "widget 5.3"
+          },
+          {
+            "element": "#53",
+            "value": "widget 5.4"
+          },
+          {
+            "element": "#54",
+            "value": "widget 5.5"
+          }
+        ]
+      },
+      {
+        "element": "#55",
+        "value": [
+          {
+            "element": "#56",
+            "value": "widget 6.1"
+          },
+          {
+            "element": "#57",
+            "value": "widget 6.2"
+          },
+          {
+            "element": "#58",
+            "value": "widget 6.3"
+          },
+          {
+            "element": "#59",
+            "value": "widget 6.4"
+          },
+          {
+            "element": "#60",
+            "value": "widget 6.5"
+          }
+        ]
+      },
+      {
+        "element": "#61",
+        "value": [
+          {
+            "element": "#62",
+            "value": "widget 7.1"
+          },
+          {
+            "element": "#63",
+            "value": "widget 7.2"
+          },
+          {
+            "element": "#64",
+            "value": "widget 7.3"
+          },
+          {
+            "element": "#65",
+            "value": "widget 7.4"
+          },
+          {
+            "element": "#66",
+            "value": "widget 7.5"
+          }
+        ]
+      },
+      {
+        "element": "#67",
+        "value": [
+          {
+            "element": "#68",
+            "value": "widget 8.1"
+          },
+          {
+            "element": "#69",
+            "value": "widget 8.2"
+          },
+          {
+            "element": "#70",
+            "value": "widget 8.3"
+          },
+          {
+            "element": "#71",
+            "value": "widget 8.4"
+          },
+          {
+            "element": "#72",
+            "value": "widget 8.5"
+          }
+        ]
+      },
+      {
+        "element": "#73",
+        "value": [
+          {
+            "element": "#74",
+            "value": "widget 9.1"
+          },
+          {
+            "element": "#75",
+            "value": "widget 9.2"
+          },
+          {
+            "element": "#76",
+            "value": "widget 9.3"
+          },
+          {
+            "element": "#77",
+            "value": "widget 9.4"
+          },
+          {
+            "element": "#78",
+            "value": "widget 9.5"
+          }
+        ]
+      },
+      {
+        "element": "#79",
+        "value": [
+          {
+            "element": "#80",
+            "value": "widget 10.1"
+          },
+          {
+            "element": "#81",
+            "value": "widget 10.2"
+          },
+          {
+            "element": "#82",
+            "value": "widget 10.3"
+          },
+          {
+            "element": "#83",
+            "value": "widget 10.4"
+          },
+          {
+            "element": "#84",
+            "value": "widget 10.5"
+          }
+        ]
+      },
+      {
+        "element": "#85",
+        "value": [
+          {
+            "element": "#86",
+            "value": "widget 11.1"
+          },
+          {
+            "element": "#87",
+            "value": "widget 11.2"
+          },
+          {
+            "element": "#88",
+            "value": "widget 11.3"
+          },
+          {
+            "element": "#89",
+            "value": "widget 11.4"
+          },
+          {
+            "element": "#90",
+            "value": "widget 11.5"
+          }
+        ]
+      },
+      {
+        "element": "#91",
+        "value": [
+          {
+            "element": "#92",
+            "value": "widget 12.1"
+          },
+          {
+            "element": "#93",
+            "value": "widget 12.2"
+          },
+          {
+            "element": "#94",
+            "value": "widget 12.3"
+          },
+          {
+            "element": "#95",
+            "value": "widget 12.4"
+          },
+          {
+            "element": "#96",
+            "value": "widget 12.5"
+          }
+        ]
+      },
+      {
+        "element": "#97",
+        "value": [
+          {
+            "element": "#98",
+            "value": "widget 13.1"
+          },
+          {
+            "element": "#99",
+            "value": "widget 13.2"
+          },
+          {
+            "element": "#100",
+            "value": "widget 13.3"
+          },
+          {
+            "element": "#101",
+            "value": "widget 13.4"
+          },
+          {
+            "element": "#102",
+            "value": "widget 13.5"
+          }
+        ]
+      },
+      {
+        "element": "#103",
+        "value": [
+          {
+            "element": "#104",
+            "value": "widget 14.1"
+          },
+          {
+            "element": "#105",
+            "value": "widget 14.2"
+          },
+          {
+            "element": "#106",
+            "value": "widget 14.3"
+          },
+          {
+            "element": "#107",
+            "value": "widget 14.4"
+          },
+          {
+            "element": "#108",
+            "value": "widget 14.5"
+          }
+        ]
+      },
+      {
+        "element": "#109",
+        "value": [
+          {
+            "element": "#110",
+            "value": "widget 15.1"
+          },
+          {
+            "element": "#111",
+            "value": "widget 15.2"
+          },
+          {
+            "element": "#112",
+            "value": "widget 15.3"
+          },
+          {
+            "element": "#113",
+            "value": "widget 15.4"
+          },
+          {
+            "element": "#114",
+            "value": "widget 15.5"
+          }
+        ]
+      },
+      {
+        "element": "#115",
+        "value": [
+          {
+            "element": "#116",
+            "value": "widget 16.1"
+          },
+          {
+            "element": "#117",
+            "value": "widget 16.2"
+          },
+          {
+            "element": "#118",
+            "value": "widget 16.3"
+          },
+          {
+            "element": "#119",
+            "value": "widget 16.4"
+          },
+          {
+            "element": "#120",
+            "value": "widget 16.5"
+          }
+        ]
+      },
+      {
+        "element": "#121",
+        "value": [
+          {
+            "element": "#122",
+            "value": "widget 17.1"
+          },
+          {
+            "element": "#123",
+            "value": "widget 17.2"
+          },
+          {
+            "element": "#124",
+            "value": "widget 17.3"
+          },
+          {
+            "element": "#125",
+            "value": "widget 17.4"
+          },
+          {
+            "element": "#126",
+            "value": "widget 17.5"
+          }
+        ]
+      },
+      {
+        "element": "#127",
+        "value": [
+          {
+            "element": "#128",
+            "value": "widget 18.1"
+          },
+          {
+            "element": "#129",
+            "value": "widget 18.2"
+          },
+          {
+            "element": "#130",
+            "value": "widget 18.3"
+          },
+          {
+            "element": "#131",
+            "value": "widget 18.4"
+          },
+          {
+            "element": "#132",
+            "value": "widget 18.5"
+          }
+        ]
+      },
+      {
+        "element": "#133",
+        "value": [
+          {
+            "element": "#134",
+            "value": "widget 19.1"
+          },
+          {
+            "element": "#135",
+            "value": "widget 19.2"
+          },
+          {
+            "element": "#136",
+            "value": "widget 19.3"
+          },
+          {
+            "element": "#137",
+            "value": "widget 19.4"
+          },
+          {
+            "element": "#138",
+            "value": "widget 19.5"
+          }
+        ]
+      },
+      {
+        "element": "#139",
+        "value": [
+          {
+            "element": "#140",
+            "value": "widget 20.1"
+          },
+          {
+            "element": "#141",
+            "value": "widget 20.2"
+          },
+          {
+            "element": "#142",
+            "value": "widget 20.3"
+          },
+          {
+            "element": "#143",
+            "value": "widget 20.4"
+          },
+          {
+            "element": "#144",
+            "value": "widget 20.5"
+          }
+        ]
+      },
+      "...and 6 more (a read selector shows at most 100 values)"
+    ],
+    "#24.contents[*:50].name": [
+      {
+        "element": "#25",
+        "value": "crate 1"
+      },
+      {
+        "element": "#31",
+        "value": "crate 2"
+      },
+      {
+        "element": "#37",
+        "value": "crate 3"
+      },
+      {
+        "element": "#43",
+        "value": "crate 4"
+      },
+      {
+        "element": "#49",
+        "value": "crate 5"
+      },
+      {
+        "element": "#55",
+        "value": "crate 6"
+      },
+      {
+        "element": "#61",
+        "value": "crate 7"
+      },
+      {
+        "element": "#67",
+        "value": "crate 8"
+      },
+      {
+        "element": "#73",
+        "value": "crate 9"
+      },
+      {
+        "element": "#79",
+        "value": "crate 10"
+      },
+      {
+        "element": "#85",
+        "value": "crate 11"
+      },
+      {
+        "element": "#91",
+        "value": "crate 12"
+      },
+      {
+        "element": "#97",
+        "value": "crate 13"
+      },
+      {
+        "element": "#103",
+        "value": "crate 14"
+      },
+      {
+        "element": "#109",
+        "value": "crate 15"
+      },
+      {
+        "element": "#115",
+        "value": "crate 16"
+      },
+      {
+        "element": "#121",
+        "value": "crate 17"
+      },
+      {
+        "element": "#127",
+        "value": "crate 18"
+      },
+      {
+        "element": "#133",
+        "value": "crate 19"
+      },
+      {
+        "element": "#139",
+        "value": "crate 20"
+      },
+      {
+        "element": "#145",
+        "value": "crate 21"
+      },
+      {
+        "element": "#151",
+        "value": "crate 22"
+      },
+      {
+        "element": "#157",
+        "value": "crate 23"
+      },
+      {
+        "element": "#163",
+        "value": "crate 24"
+      },
+      {
+        "element": "#169",
+        "value": "crate 25"
+      },
+      {
+        "element": "#175",
+        "value": "long scroll"
+      }
+    ],
+    "#24.contents[*].description": [
+      {
+        "element": "#25",
+        "value": "Crate number 1."
+      },
+      {
+        "element": "#31",
+        "value": "Crate number 2."
+      },
+      {
+        "element": "#37",
+        "value": "Crate number 3."
+      },
+      {
+        "element": "#43",
+        "value": "Crate number 4."
+      },
+      {
+        "element": "#49",
+        "value": "Crate number 5."
+      },
+      {
+        "element": "#55",
+        "value": "Crate number 6."
+      },
+      {
+        "element": "#61",
+        "value": "Crate number 7."
+      },
+      {
+        "element": "#67",
+        "value": "Crate number 8."
+      },
+      {
+        "element": "#73",
+        "value": "Crate number 9."
+      },
+      {
+        "element": "#79",
+        "value": "Crate number 10."
+      },
+      {
+        "element": "#85",
+        "value": "Crate number 11."
+      },
+      {
+        "element": "#91",
+        "value": "Crate number 12."
+      },
+      {
+        "element": "#97",
+        "value": "Crate number 13."
+      },
+      {
+        "element": "#103",
+        "value": "Crate number 14."
+      },
+      {
+        "element": "#109",
+        "value": "Crate number 15."
+      },
+      {
+        "element": "#115",
+        "value": "Crate number 16."
+      },
+      {
+        "element": "#121",
+        "value": "Crate number 17."
+      },
+      {
+        "element": "#127",
+        "value": "Crate number 18."
+      },
+      {
+        "element": "#133",
+        "value": "Crate number 19."
+      },
+      {
+        "element": "#139",
+        "value": "Crate number 20."
+      },
+      "...and 6 more objects"
+    ],
+    "#9999.name": {
+      "unresolved": "no such object"
+    },
+    "$thing.name": "generic thing",
+    "iobj.name": {
+      "unresolved": "#-1"
+    },
+    "this.description": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij...[2,310 more characters]",
+    "this.name.first": {
+      "unresolved": "cannot read .first of a string"
+    },
+    "this.nosuch": {
+      "unresolved": "no such property"
+    },
+    "this.secret": {
+      "unresolved": "not readable"
+    }
+  },
+  "selectors": {}
+}

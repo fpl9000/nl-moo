@@ -15,6 +15,8 @@ package testkit
 //
 //	# a comment; blank lines are ignored
 //	@config open_registration = true   (before any other step: a line of nl-moo.toml)
+//	@cassette lamp.json                (before any other step: interpret NL methods with this
+//	                                   replay cassette, relative to the transcript's directory)
 //	@player Fran secret                make the player Fran with the password secret
 //	@player Ada secret wizard          ... a wizard (or programmer, or both)
 //	@login fran Fran secret            connect the client "fran" as Fran
@@ -47,6 +49,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -277,10 +280,18 @@ func RunStepsOver(t *testing.T, where string, steps []string, mode Mode) {
 	t.Helper()
 	// Configuration lines come first, because the server starts with them.
 	var cfgText []string
+	opt := Options{}
 	start := 0
 	for ; start < len(steps); start++ {
 		s := strings.TrimSpace(steps[start])
 		if s == "" || strings.HasPrefix(s, "#") {
+			continue
+		}
+		if c, ok := strings.CutPrefix(s, "@cassette "); ok {
+			// A replay cassette interprets the transcript's NL methods
+			// offline (plan section 4, "Recorded cassettes").
+			r := Cassette(t, filepath.Join(filepath.Dir(where), strings.TrimSpace(c)))
+			opt.Interp = r
 			continue
 		}
 		if !strings.HasPrefix(s, "@config ") {
@@ -288,7 +299,6 @@ func RunStepsOver(t *testing.T, where string, steps []string, mode Mode) {
 		}
 		cfgText = append(cfgText, strings.TrimPrefix(s, "@config "))
 	}
-	opt := Options{}
 	if len(cfgText) > 0 {
 		parsed, err := config.Parse(strings.Join(cfgText, "\n") + "\ntelnet_listen = \"127.0.0.1:0\"\n")
 		if err != nil {
@@ -318,8 +328,8 @@ func RunStepsOver(t *testing.T, where string, steps []string, mode Mode) {
 		if strings.HasPrefix(step, "@") {
 			f := strings.Fields(step)
 			switch f[0] {
-			case "@config":
-				fail("@config must come before every other step")
+			case "@config", "@cassette":
+				fail("%s must come before every other step", f[0])
 			case "@player":
 				if len(f) < 3 {
 					fail("usage: @player <name> <password> [wizard] [programmer]")
