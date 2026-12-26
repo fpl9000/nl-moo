@@ -34,7 +34,9 @@ import (
 	"encoding/json"
 	"fmt"
 	mrand "math/rand/v2"
+	"time"
 
+	"github.com/fpl9000/nl-moo/internal/contract"
 	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/store"
 	"github.com/fpl9000/nl-moo/internal/world"
@@ -66,6 +68,17 @@ type InvokeRequest struct {
 	Typed bool
 	// Actor is recorded as each event's actor, usually the typing player.
 	Actor world.ObjID
+	// Fallback runs the NL root method's fallback rule instead of
+	// reporting that it needs the interpreter (mech.Request.Fallback,
+	// §4.3 "Fallback rules"). When there is no rule to run, the result's
+	// status is mech.NoRule and nothing is committed or logged.
+	Fallback bool
+	// Invocation, when set, is the invocation ID the executions rows get,
+	// so that a fallback's rows join the invocation whose NL execution
+	// could not run; SeqBase is then the seq of the first of them. When
+	// Invocation is empty the engine makes a new ID and seq starts at 0.
+	Invocation string
+	SeqBase    int64
 }
 
 // InvokeResult reports what Invoke did.
@@ -84,6 +97,8 @@ type InvokeResult struct {
 	Tx *world.CommittedTx
 	// Snapshot is the published state afterwards.
 	Snapshot *Snapshot
+
+	seqBase int64 // the seq of the first executions row
 }
 
 // Invoke runs a method's call tree on the writer goroutine and commits the
@@ -147,13 +162,17 @@ func (e *Engine) invoke(req InvokeRequest) (*InvokeResult, error) {
 	r := mech.Invoke(mech.Request{
 		World: cur.World, This: req.This, Method: req.Method, Caller: req.Caller,
 		Dobj: req.Dobj, Iobj: req.Iobj, Prep: req.Prep, Args: req.Args, Typed: req.Typed,
-		Definer: req.Definer, Rand: e.cfg.Rand,
+		Definer: req.Definer, Rand: e.cfg.Rand, Fallback: req.Fallback,
 	})
 	out := &InvokeResult{Result: r, Snapshot: cur}
-	if r.Status == mech.NeedsInference {
+	if r.Status == mech.NeedsInference || r.Status == mech.NoRule {
 		return out, nil
 	}
-	out.Invocation = e.cfg.NewID()
+	out.Invocation = req.Invocation
+	if out.Invocation == "" {
+		out.Invocation = e.cfg.NewID()
+	}
+	out.seqBase = req.SeqBase
 	out.ExecutionIDs = make([]string, len(r.Executions))
 	for i := range r.Executions {
 		out.ExecutionIDs[i] = e.cfg.NewID()
@@ -198,27 +217,35 @@ func segmentsOf(segs []mech.Segment) []segment {
 // to the owner of the object whose method failed (§7.4). A tree that no
 // player typed, such as a hook (M12), shows nothing to anyone but the owner.
 func (e *Engine) fizzle(w *world.World, req InvokeRequest, r *mech.Result, out *InvokeResult) ([]world.Event, error) {
+	execID := ""
+	if f := r.Failure; f != nil && f.Exec >= 0 && f.Exec < len(out.ExecutionIDs) {
+		execID = out.ExecutionIDs[f.Exec]
+	}
+	return fizzleEvents(w, req.Typed, req.Caller, req.This, r.Failure, execID, req.Actor)
+}
+
+// fizzleEvents builds a fizzle's events: when typed, the fizzle_msg of
+// this, the object whose method the player invoked, to caller alone; and,
+// when f is set, the diagnostic to the owner of the object whose method
+// failed, naming the executions row execID (§7.4, "What the player sees"
+// and "Diagnostics").
+func fizzleEvents(w *world.World, typed bool, caller, this world.ObjID, f *mech.Failure, execID string, actor world.ObjID) ([]world.Event, error) {
 	var events []world.Event
 	add := func(kind string, recipient world.ObjID, payload map[string]any) error {
 		b, err := json.Marshal(payload)
 		if err != nil {
 			return err
 		}
-		events = append(events, world.Event{Kind: kind, Actor: req.Actor, Room: world.Nothing, Recipient: recipient, Payload: b})
+		events = append(events, world.Event{Kind: kind, Actor: actor, Room: world.Nothing, Recipient: recipient, Payload: b})
 		return nil
 	}
-	if req.Typed && isPlayer(w, req.Caller) {
-		text := mech.RenderFizzle(w, req.This, req.Caller)
-		if err := add(EventMessage, req.Caller, map[string]any{"text": text}); err != nil {
+	if typed && isPlayer(w, caller) {
+		text := mech.RenderFizzle(w, this, caller)
+		if err := add(EventMessage, caller, map[string]any{"text": text}); err != nil {
 			return nil, err
 		}
 	}
-	f := r.Failure
 	if f != nil && isPlayer(w, f.Owner) {
-		execID := ""
-		if f.Exec >= 0 && f.Exec < len(out.ExecutionIDs) {
-			execID = out.ExecutionIDs[f.Exec]
-		}
 		name := f.This.String()
 		if o, ok := w.Object(f.This); ok {
 			name = fmt.Sprintf("%s (%v)", o.Name, f.This)
@@ -238,6 +265,74 @@ func (e *Engine) fizzle(w *world.World, req InvokeRequest, r *mech.Result, out *
 	}
 	return events, nil
 }
+
+// NoticeRequest asks the engine to deliver what an invocation that
+// committed nothing still owes its readers: a refusal's messages, or a
+// fizzle and its diagnostic. The orchestrator (M9) uses it for the NL
+// paths that end without a commit; a rule tree's refusals and failures
+// are delivered by Invoke itself.
+type NoticeRequest struct {
+	// This is the object whose method produced Messages: the speaker of
+	// their speech (§7.3). Messages are already resolved.
+	This     world.ObjID
+	Messages []contract.ResolvedMessage
+	// Fizzle, when set, sends the fizzle_msg of FizzleThis, the object
+	// whose method the player invoked, to Caller, if Typed (§7.4).
+	Fizzle     bool
+	Typed      bool
+	Caller     world.ObjID
+	FizzleThis world.ObjID
+	// Diagnostic, when set, is the failure whose diagnostic goes to the
+	// owner of its object, naming the executions row ExecID (§7.4).
+	Diagnostic *mech.Failure
+	ExecID     string
+	// Actor is each event's actor, usually the typing player.
+	Actor world.ObjID
+}
+
+// Notify commits a NoticeRequest's events in a small transaction of its own
+// on the writer goroutine, as a failed invocation's diagnostic is (§7.4).
+// It changes nothing in the world.
+func (e *Engine) Notify(ctx context.Context, req NoticeRequest) (*Result, error) {
+	v, err := e.submit(ctx, func() any {
+		cur := e.cur.Load()
+		next := cur.World.Fork()
+		var events []world.Event
+		if len(req.Messages) > 0 {
+			evs, err := segmentEvents(cur.World, next, []segment{{this: req.This, messages: req.Messages}}, req.Actor)
+			if err != nil {
+				return outcome{err: err}
+			}
+			events = append(events, evs...)
+		}
+		if req.Fizzle || req.Diagnostic != nil {
+			evs, err := fizzleEvents(cur.World, req.Fizzle && req.Typed, req.Caller, req.FizzleThis, req.Diagnostic, req.ExecID, req.Actor)
+			if err != nil {
+				return outcome{err: err}
+			}
+			events = append(events, evs...)
+		}
+		res, err := e.commit(cur, next, Change{Events: events})
+		return outcome{res: res, err: err}
+	})
+	if err != nil {
+		return nil, err
+	}
+	o := v.(outcome)
+	return o.res, o.err
+}
+
+// NewID returns a new ID for an executions row or an invocation, from the
+// engine's ID source (Config.NewID), so that the orchestrator's rows share
+// the engine's determinism seam.
+func (e *Engine) NewID() string { return e.cfg.NewID() }
+
+// Rand returns one random draw from the engine's source (Config.Rand),
+// uniform in [0, 1), for an NL method's server-supplied draws (§7.6).
+func (e *Engine) Rand() float64 { return e.cfg.Rand() }
+
+// Now returns the engine's clock (Config.Clock).
+func (e *Engine) Now() time.Time { return e.cfg.Clock() }
 
 // isPlayer reports whether id is a live player in w.
 func isPlayer(w *world.World, id world.ObjID) bool {
@@ -262,7 +357,7 @@ func (e *Engine) logExecutions(out *InvokeResult) error {
 			effects = "[]"
 		}
 		rec := store.Execution{
-			ID: out.ExecutionIDs[i], Invocation: out.Invocation, Parent: parent, Seq: int64(i), Time: at,
+			ID: out.ExecutionIDs[i], Invocation: out.Invocation, Parent: parent, Seq: out.seqBase + int64(i), Time: at,
 			MethodObj: x.Definer, MethodName: x.Name, MethodVer: x.Version, Model: ModelMechanical,
 			RawOutput: x.Raw, Effects: effects, Verdict: x.Verdict, Inputs: world.JSONValue(x.Inputs),
 		}

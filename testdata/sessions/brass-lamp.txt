@@ -1,0 +1,69 @@
+# The worked example of design §16 (plan M9): a wizard installs the brass
+# lamp of §7.1 with @program/raw, Fran rubs it, and the genie appears for
+# both Fran and Michelle, with the prose the interpreter wrote. Rubbing it
+# again finds it cold. The interpreter's answers come from the replay
+# cassette brass-lamp.json, so this runs offline.
+@cassette brass-lamp.json
+
+@player Fran secret
+@player Michelle secret
+@player Ada secret wizard
+@login Fran secret
+@login Michelle secret
+@login Ada secret
+@flush fran
+@flush michelle
+@flush ada
+
+# Ada makes the genie, which waits nowhere, and gives the demo lamp the
+# property and the method of §7.1.
+ada> @create $thing named genie
+ada< You now have genie, object #23, a child of the generic thing.
+ada> @set lamp.genie_present to true
+ada< Set.
+ada>! @program/raw lamp.rub
+ada>! {"signature": "this none none",
+ada>!  "body": "When someone rubs the lamp: if `this.genie_present` is true, narrate the genie (#23) billowing out of the spout in purple smoke, set `this.genie_present` to false, set `this.description` to \"A brass lamp, its surface now cold and tarnished.\", and move #23 into the rubber's location. If `this.genie_present` is false, tell the rubber the lamp merely feels cold, and mention faint scratches near the spout if they examine closely. Never produce the genie twice.",
+ada>!  "contract": {"writes": [{"prop": "this.genie_present", "type": "boolean"},
+ada>!                         {"prop": "this.description", "type": "string"}],
+ada>!               "moves": [{"object": "#23", "to": ["caller.location"]}],
+ada>!               "messages": ["caller", "caller.location"],
+ada>!               "calls": [], "random": false},
+ada>!  "care": "normal",
+ada>!  "reads": ["this.genie_present", "this.description", "caller.name", "caller.location"]}
+ada> .
+ada< Type the columns of rub as one JSON object, then a line holding only a period.
+ada< @abort abandons it.
+ada< Saved rub on the brass lamp (#18), version 1.
+
+fran> take lamp
+fran< You take the brass lamp.
+michelle< Fran takes the brass lamp.
+ada< Fran takes the brass lamp.
+
+# The beat comes at once, then the interpreter's prose; Michelle and Ada
+# read the room's line.
+fran> rub lamp
+fran< You rub the brass lamp...
+fran< The metal grows warm under your palm. Purple smoke pours from the spout and
+fran< gathers into a towering genie.
+fran<.
+michelle< Purple smoke erupts from Fran's lamp, coalescing into a towering genie!
+michelle<.
+ada< Purple smoke erupts from Fran's lamp, coalescing into a towering genie!
+ada<.
+
+michelle> look
+michelle< first room
+michelle< A plain room with a doorway to the north.
+michelle< You see Wizard, an oak chest, Fran, Ada and a genie here.
+
+# The genie never appears twice.
+fran> rub lamp
+fran< You rub the brass lamp...
+fran< The lamp merely feels cold under your hand. Looking closely, you notice faint
+fran< scratches near the spout.
+fran<.
+michelle<.
+fran> look lamp
+fran< A brass lamp, its surface now cold and tarnished.

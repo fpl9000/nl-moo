@@ -140,21 +140,58 @@ func (s *Server) DialSSH(t testing.TB, name, player, password string, opt SSHOpt
 		// The server ends lines with CR LF, through a terminal or not;
 		// a plain Reader splits them as for telnet.
 		r := telnet.NewPlainReader(stdout)
+		// The terminal's line editor wraps the echo of a line longer than
+		// the window, so one typed line can come back as several; partial
+		// holds the start of an echo seen so far, and held the lines it
+		// came in, which are passed on after all if the echo never ends.
+		var partial string
+		var held []string
 		for {
 			l, err := r.ReadLine()
 			if err != nil {
 				return
 			}
 			if opt.PTY {
+				// When output arrives while a typed line is still being
+				// echoed, the line editor erases the half-echoed line
+				// (ESC [ K, after moving the cursor) and redraws it after
+				// the output, so what follows the last erase is the real
+				// line and what came before it, here and in held, is a
+				// fragment of an echo that will be sent again whole. The
+				// reader drops control characters, so the erase arrives
+				// as a bare "[K".
+				if i := strings.LastIndex(l, "[K"); i >= 0 {
+					l = l[i+len("[K"):]
+					partial, held = "", nil
+					if l == "" {
+						continue
+					}
+				}
 				emu.Lock()
-				echo := len(echoes) > 0 && l == echoes[0]
-				if echo {
-					echoes = echoes[1:]
+				echo, more := false, false
+				if len(echoes) > 0 {
+					switch joined := partial + l; {
+					case joined == echoes[0]:
+						echo = true
+						echoes = echoes[1:]
+					case l != "" && strings.HasPrefix(echoes[0], joined):
+						more = true
+					}
 				}
 				emu.Unlock()
-				if echo {
+				switch {
+				case echo:
+					partial, held = "", nil
+					continue
+				case more:
+					partial += l
+					held = append(held, l)
 					continue
 				}
+				for _, h := range held {
+					c.lines <- h
+				}
+				partial, held = "", nil
 			}
 			c.lines <- l
 		}

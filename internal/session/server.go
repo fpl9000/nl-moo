@@ -34,6 +34,7 @@ import (
 	"github.com/fpl9000/nl-moo/internal/bus"
 	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/engine"
+	"github.com/fpl9000/nl-moo/internal/exec"
 	"github.com/fpl9000/nl-moo/internal/password"
 	"github.com/fpl9000/nl-moo/internal/store"
 	"github.com/fpl9000/nl-moo/internal/world"
@@ -58,6 +59,10 @@ type Options struct {
 	Generate func() (string, error)
 	// Now is the clock, time.Now by default.
 	Now func() time.Time
+	// NL runs the natural-language methods that typed commands reach (M9).
+	// nil means none run: the player reads the object's fizzle_msg, as
+	// before M9.
+	NL *exec.Orchestrator
 }
 
 // Server accepts telnet connections and runs a session for each, and runs
@@ -79,6 +84,11 @@ type Server struct {
 	closed    bool
 	created   map[string][]time.Time // open registrations by network address, for the rate limit
 	wg        sync.WaitGroup
+
+	// nlCtx is the context of NL invocations in flight, which Close
+	// cancels, so that the server does not wait out a slow inference.
+	nlCtx    context.Context
+	nlCancel context.CancelFunc
 }
 
 // NewServer returns a server; Serve starts it listening.
@@ -102,11 +112,13 @@ func NewServer(opt Options) (*Server, error) {
 	if lg == nil {
 		lg = log.New(io.Discard, "", 0)
 	}
+	nlCtx, nlCancel := context.WithCancel(context.Background())
 	return &Server{
 		opt: opt, log: lg,
 		sessions: map[world.ObjID]*Session{},
 		conns:    map[*Session]bool{},
 		created:  map[string][]time.Time{},
+		nlCtx:    nlCtx, nlCancel: nlCancel,
 	}, nil
 }
 
@@ -147,6 +159,19 @@ func (s *Server) Serve(ln net.Listener) error {
 			sess.run()
 		}()
 	}
+}
+
+// trackNL records an NL invocation as in flight, so that Close waits for
+// it to finish before the engine closes. It returns false once the server
+// is closed; otherwise the caller must call s.wg.Done when it has finished.
+func (s *Server) trackNL() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.wg.Add(1)
+	return true
 }
 
 // track records a new session as open, so that Close ends it and waits
@@ -192,6 +217,7 @@ func (s *Server) Close() {
 		return
 	}
 	s.closed = true
+	s.nlCancel()
 	for _, ln := range s.listeners {
 		ln.Close()
 	}

@@ -88,6 +88,14 @@ type Request struct {
 	// It is one of the plan's determinism seams; nil makes a rule that
 	// asks for draws an evaluation error.
 	Rand func() float64
+	// Fallback runs the root method's fallback rule in place of its body,
+	// for an NL method whose inference cannot happen (§4.3, "Fallback
+	// rules"): the method's own rule, or else the nearest ancestor's rule
+	// of the same name, run with this still bound to This and with that
+	// ancestor method's contract. When there is no such rule, Invoke
+	// returns the status NoRule and runs nothing. A mechanical root runs
+	// as usual.
+	Fallback bool
 }
 
 // Status is how an invocation ended.
@@ -107,6 +115,10 @@ const (
 	// attempt was abandoned and must be rerun in the orchestrator (§4.5,
 	// "Calls"). Nothing changes and nothing is logged.
 	NeedsInference
+	// NoRule: a Fallback request found no rule to run, neither the
+	// method's own nor an ancestor's (§4.3). Nothing changes and nothing
+	// is logged; the caller shows the terse refusal or fizzles.
+	NoRule
 )
 
 func (s Status) String() string {
@@ -119,6 +131,8 @@ func (s Status) String() string {
 		return "failed"
 	case NeedsInference:
 		return "needs inference"
+	case NoRule:
+		return "no rule"
 	}
 	return fmt.Sprintf("Status(%d)", int(s))
 }
@@ -246,8 +260,48 @@ func Invoke(req Request) *Result {
 			Owner: ownerOf(req.World, req.This), Verdict: string(contract.RejectedPerms),
 			Detail: fmt.Sprintf("%v:%s has a system: signature, which no typed command reaches", req.This, m.Name)})
 	}
-	out := t.execute(req.World, methodRef{m: m, definer: def}, b, req.Typed, -1, false)
+	ref := methodRef{m: m, definer: def}
+	if req.Fallback {
+		var ok bool
+		if ref, ok = lookupFallback(req.World, m, def); !ok {
+			return &Result{Status: NoRule}
+		}
+	}
+	out := t.execute(req.World, ref, b, req.Typed, -1, false)
 	return t.result(out, t.failure)
+}
+
+// lookupFallback finds the rule an NL method falls back to (§4.3,
+// "Fallback rules"): its own fallback rule, or else the nearest method of
+// the same name above def on the parent chain that has a rule, whether a
+// mechanical method or another NL method's fallback. A mechanical m is its
+// own rule. It reports false when there is none.
+func lookupFallback(w *world.World, m world.Method, def world.ObjID) (methodRef, bool) {
+	hasRule := func(x world.Method) bool {
+		k, err := x.Kind()
+		return err == nil && (k == world.Mechanical || x.HasFallback())
+	}
+	if hasRule(m) {
+		return methodRef{m: m, definer: def, rule: true}, true
+	}
+	seen := map[world.ObjID]bool{}
+	cur := def
+	for !seen[cur] {
+		seen[cur] = true
+		o, ok := w.Object(cur)
+		if !ok || o.Parent == world.Nothing {
+			return methodRef{}, false
+		}
+		am, adef, err := w.LookupMethod(o.Parent, m.Name)
+		if err != nil {
+			return methodRef{}, false
+		}
+		if hasRule(am) {
+			return methodRef{m: am, definer: adef, rule: true}, true
+		}
+		cur = adef
+	}
+	return methodRef{}, false
 }
 
 // result builds the Result from the root's outcome.
@@ -270,6 +324,7 @@ func (t *tree) result(out execOut, f *Failure) *Result {
 		finish(VerdictCancelled)
 	case stAbandon:
 		r.Status = NeedsInference
+		r.Executions = nil
 	default:
 		r.Status = Failed
 		if r.Failure == nil {
@@ -333,9 +388,12 @@ type execOut struct {
 }
 
 // methodRef is a method found by lookup, with the object that defines it.
+// rule is set when the method's rule is to be run although it has a prose
+// body: an NL method's fallback rule (§4.3, "Fallback rules").
 type methodRef struct {
 	m       world.Method
 	definer world.ObjID
+	rule    bool
 }
 
 // fail records a failure of execution idx and returns the failed outcome. The
@@ -393,7 +451,7 @@ var defaultRefusal = func() *Outcome {
 func (t *tree) execute(state *world.World, ref methodRef, b *binding, acting bool, parent int, mustBeMechanical bool) execOut {
 	m := ref.m
 	kind, kerr := m.Kind()
-	if kerr == nil && kind == world.NaturalLanguage && !mustBeMechanical {
+	if kerr == nil && kind == world.NaturalLanguage && !mustBeMechanical && !ref.rule {
 		// The tree reaches an NL method: abandon the attempt (§4.5,
 		// "Calls"). The orchestrator of M8 reruns it.
 		return execOut{status: stAbandon}
@@ -408,7 +466,7 @@ func (t *tree) execute(state *world.World, ref methodRef, b *binding, acting boo
 		return t.fail(idx, b.this, m.Name, VerdictLimit,
 			fmt.Sprintf("the call tree ran more than %d executions, the limit (§4.5)", MaxExecutions))
 	}
-	if kerr != nil || kind != world.Mechanical {
+	if kerr != nil || (kind != world.Mechanical && !ref.rule) {
 		return fail(contract.RejectedContract, "%v:%s must be mechanical, because accept runs inside every move (§4.3)", b.this, m.Name)
 	}
 	rule, err := t.parse(m.Rule)

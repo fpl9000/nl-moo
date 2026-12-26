@@ -30,10 +30,12 @@ import (
 	"github.com/fpl9000/nl-moo/internal/bus"
 	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/engine"
+	"github.com/fpl9000/nl-moo/internal/exec"
 	"github.com/fpl9000/nl-moo/internal/interp"
 	"github.com/fpl9000/nl-moo/internal/session"
 	"github.com/fpl9000/nl-moo/internal/sshserver"
 	"github.com/fpl9000/nl-moo/internal/store"
+	"github.com/fpl9000/nl-moo/internal/world"
 )
 
 // runServe parses serve's arguments and serves until interrupted.
@@ -91,9 +93,9 @@ func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, read
 	// The interpreter (plan M8): the API key is read once, here, from the
 	// variable api_key_env names, and without one the world runs
 	// mechanical_only (§14.4; plan A3). The log says which, and which
-	// model serves each care level. Nothing calls the interpreter yet: M9's
-	// orchestrator is the first user, and until then a command that reaches
-	// a natural-language method shows the object's fizzle_msg.
+	// model serves each care level. The orchestrator (M9) is its user: a
+	// command that reaches a natural-language method is interpreted, and
+	// with no interpreter it runs the method's fallback rule.
 	inference := interp.Open(cfg.Config, os.Getenv)
 	for _, n := range inference.Notes {
 		logger.Print(n)
@@ -134,7 +136,14 @@ func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, read
 	}
 	defer eng.Close()
 
-	srv, err := session.NewServer(session.Options{Engine: eng, Store: st, Bus: b, Config: cfg.Config, Log: logger})
+	nl := &exec.Orchestrator{Engine: eng, Store: st, ModelFor: func(c world.CareLevel) string {
+		m, _ := cfg.Models.For(string(c))
+		return m
+	}}
+	if inference.Interp != nil {
+		nl.Interp = inference.Interp
+	}
+	srv, err := session.NewServer(session.Options{Engine: eng, Store: st, Bus: b, Config: cfg.Config, Log: logger, NL: nl})
 	if err != nil {
 		return err
 	}

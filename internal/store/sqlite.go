@@ -513,6 +513,20 @@ func (s *SQLite) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 	return body, err
 }
 
+// MethodVersion reads back one saved version of a method (Store).
+func (s *SQLite) MethodVersion(ctx context.Context, obj world.ObjID, name string, version int) (world.Method, error) {
+	var body string
+	err := s.db.QueryRowContext(ctx, `SELECT method FROM method_versions WHERE obj = ? AND name = ? AND version = ?`,
+		int64(obj), name, int64(version)).Scan(&body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return world.Method{}, fmt.Errorf("%w: version %d of %v:%s", ErrNotFound, version, obj, name)
+	}
+	if err != nil {
+		return world.Method{}, fmt.Errorf("store: reading version %d of %v:%s: %w", version, obj, name, err)
+	}
+	return versionToMethod(body)
+}
+
 // EventsSince returns at most limit events after seq after, in order.
 func (s *SQLite) EventsSince(ctx context.Context, after int64, limit int) ([]world.Event, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT seq, ts, kind, actor, room, recipient, payload FROM events

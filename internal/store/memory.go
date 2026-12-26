@@ -284,6 +284,17 @@ func (m *Memory) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 	return slices.Clone(b), nil
 }
 
+// MethodVersion reads back one saved version of a method (Store).
+func (m *Memory) MethodVersion(ctx context.Context, obj world.ObjID, name string, version int) (world.Method, error) {
+	m.mu.Lock()
+	body, ok, _ := m.t.version(int64(obj), name, int64(version))
+	m.mu.Unlock()
+	if !ok {
+		return world.Method{}, fmt.Errorf("%w: version %d of %v:%s", ErrNotFound, version, obj, name)
+	}
+	return versionToMethod(body)
+}
+
 // EventsSince returns at most limit events after seq after, in order.
 func (m *Memory) EventsSince(ctx context.Context, after int64, limit int) ([]world.Event, error) {
 	m.mu.Lock()

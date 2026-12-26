@@ -7,10 +7,10 @@
 
 // Package exec is the orchestrator of design §3.1: it turns "invoke method M
 // on object O" into inferences, validates what they propose and commits it.
-// M9 builds the orchestrator itself and prompt.go, the one place sealed
-// prompts are built (§7.7).
+// M9 builds the orchestrator itself (orchestrator.go), the snapshot builder
+// (build.go) and prompt.go, the one place sealed prompts are built (§7.7).
 //
-// M8 adds what the orchestrator shares with the interpreter and with the
+// M8 added what the orchestrator shares with the interpreter and with the
 // execution log, so that internal/interp can be built and tested first:
 //
 //   - interpreter.go: the Interpreter interface of §14.2, the SealedPrompt it
