@@ -2,7 +2,7 @@
 
 A multi-user MOO server where object behavior is specified in natural language rather than code.
 
-NL-MOO is a LambdaMOO-inspired virtual world. Players connect over telnet, walk between rooms and handle objects much as in a classic MOO, but an object's methods are written in English. When a method runs, an LLM interprets it and proposes its effects as a structured document, and deterministic Go code checks that document against the method's declared contract and the world's permission rules before anything is committed. Correctness rests on the Go code, not on the model.
+NL-MOO is a LambdaMOO-inspired virtual world. Players connect via SSH (or telnet), walk between rooms and handle objects much as in a classic MOO, but an object's methods are written in a natural language, such as English. When a method runs, an LLM interprets it and proposes its effects as a structured document, and deterministic Go code checks that document against the method's declared contract and the world's permission rules before anything is committed. Correctness rests on the Go code, not on the model.
 
 ## Status
 
