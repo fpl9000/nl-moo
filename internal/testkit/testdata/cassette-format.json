@@ -1,5 +1,5 @@
 {
-  "note": "Model responses recorded for NL-MOO tests (internal/testkit/cassette.go). Each is filed under the SHA-256 of its tier and prompt; the prompt is copied here for reading only. Re-record with NLMOO_RECORD=1 and ANTHROPIC_API_KEY set.",
+  "note": "Model responses recorded for NL-MOO tests (internal/testkit/cassette.go). Each is filed under the SHA-256 of its tier and prompt; the prompt is copied here for reading only. A model beginning \"manual:\" means the answer was written through the manual provider (design §14.5), not by that model. Re-record with NLMOO_RECORD=1 and ANTHROPIC_API_KEY set.",
   "entries": [
     {
       "key": "20ba3565e6ed2f13ef3045cd44033106c07a2d1ec2ca28fa271216e71b6bd1f0",

@@ -94,6 +94,9 @@ func interpSmoke(ctx context.Context, dbPath, cfgPath string, getenv func(string
 	if setup.Interp == nil {
 		return fail(errors.New("there is no interpreter to test"))
 	}
+	if setup.Manual != nil {
+		setup.Manual.Announce = func(line string) { fmt.Fprintln(stdout, line) }
+	}
 	st, err := store.Open(ctx, dbPath, store.Options{})
 	if err != nil {
 		return fail(err)
@@ -119,6 +122,11 @@ func interpSmoke(ctx context.Context, dbPath, cfgPath string, getenv func(string
 				Methods: []exec.MethodRef{}},
 		}
 		cctx, cancel := context.WithTimeout(ctx, smokeTimeout)
+		if setup.Manual != nil {
+			// Answers written by hand take minutes (design §14.5).
+			cancel()
+			cctx, cancel = context.WithCancel(ctx)
+		}
 		comp, err := setup.Interp.Complete(cctx, p, tier)
 		cancel()
 		if err != nil {

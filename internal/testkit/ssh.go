@@ -206,7 +206,7 @@ func (s *Server) DialSSH(t testing.TB, name, player, password string, opt SSHOpt
 func (c *Client) ReadPastLogin(player string) ([]string, error) {
 	var banner []string
 	for {
-		l, err := c.read(lineTimeout)
+		l, err := c.read(lineWait())
 		if err != nil {
 			return banner, fmt.Errorf("logging in as %s over SSH: %w (after %q)", player, err, banner)
 		}

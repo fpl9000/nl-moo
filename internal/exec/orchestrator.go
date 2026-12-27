@@ -95,7 +95,9 @@ type Orchestrator struct {
 	Interp Interpreter
 	// Store receives the executions rows and snapshots (§5).
 	Store store.Store
-	// Timeout is how long one inference may take; 0 means DefaultTimeout.
+	// Timeout is how long one inference may take; 0 means DefaultTimeout,
+	// and a negative value means no limit, which the server uses with the
+	// manual provider of design §14.5, whose answers take minutes.
 	Timeout time.Duration
 	// ModelFor names the model that serves a care level, for the rows of
 	// inferences that got no answer, which have no model to report. nil
@@ -332,10 +334,16 @@ func (r *run) attempt(ctx context.Context, snap *engine.Snapshot, attempt int) (
 	r.seq++
 
 	timeout := r.o.Timeout
-	if timeout <= 0 {
+	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
-	ictx, cancel := context.WithTimeout(WithPriority(ctx, PriorityInteractive), timeout)
+	var ictx context.Context
+	var cancel context.CancelFunc
+	if pctx := WithPriority(ctx, PriorityInteractive); timeout > 0 {
+		ictx, cancel = context.WithTimeout(pctx, timeout)
+	} else {
+		ictx, cancel = context.WithCancel(pctx) // no limit (Timeout < 0)
+	}
 	comp, err := r.o.Interp.Complete(ictx, prompt, r.m.Care)
 	timedOut := errors.Is(ictx.Err(), context.DeadlineExceeded)
 	cancel()

@@ -66,6 +66,16 @@ import (
 // lineTimeout is how long a step waits for a line it expects.
 const lineTimeout = 10 * time.Second
 
+// lineWait is how long a step waits for a line it expects: lineTimeout,
+// unless the run records through the manual provider (ManualRecording),
+// whose answers are written by hand and take minutes.
+func lineWait() time.Duration {
+	if ManualRecording() {
+		return 24 * time.Hour
+	}
+	return lineTimeout
+}
+
 // Client is a simulated player, connected over telnet (Dial) or SSH
 // (DialSSH).
 type Client struct {
@@ -156,7 +166,7 @@ func (c *Client) Next() (string, error) {
 		c.buf = c.buf[1:]
 		return l, nil
 	}
-	return c.read(lineTimeout)
+	return c.read(lineWait())
 }
 
 // NextBuffered returns the next line already read, without waiting for
@@ -196,7 +206,7 @@ func (c *Client) Sync() error {
 	}
 	want := fmt.Sprintf(`%s pages, "%s"`, c.player, marker)
 	for {
-		l, err := c.read(lineTimeout)
+		l, err := c.read(lineWait())
 		if err != nil {
 			return fmt.Errorf("waiting for the server to finish: %w", err)
 		}
@@ -215,7 +225,7 @@ func (c *Client) Login(player, password string) error {
 		return err
 	}
 	for {
-		l, err := c.read(lineTimeout)
+		l, err := c.read(lineWait())
 		if err != nil {
 			return fmt.Errorf("logging in as %s: %w (after %q)", player, err, c.buf)
 		}
@@ -292,6 +302,9 @@ func RunStepsOver(t *testing.T, where string, steps []string, mode Mode) {
 			// offline (plan section 4, "Recorded cassettes").
 			r := Cassette(t, filepath.Join(filepath.Dir(where), strings.TrimSpace(c)))
 			opt.Interp = r
+			if r.Recording() && ManualRecording() {
+				opt.NLTimeout = -1 // no limit while answers are written by hand
+			}
 			continue
 		}
 		if !strings.HasPrefix(s, "@config ") {
@@ -377,7 +390,7 @@ func RunStepsOver(t *testing.T, where string, steps []string, mode Mode) {
 				clients[f[1]] = c
 				// Read past the banner, which ends with what may be typed.
 				for {
-					l, err := c.read(lineTimeout)
+					l, err := c.read(lineWait())
 					if err != nil {
 						fail("reading the banner: %v", err)
 					}
@@ -434,7 +447,7 @@ func RunStepsOver(t *testing.T, where string, steps []string, mode Mode) {
 			case strings.HasPrefix(lower, "connect ") && c.player == "":
 				// Read up to the welcome, keeping the lines.
 				for {
-					l, err := c.read(lineTimeout)
+					l, err := c.read(lineWait())
 					if err != nil {
 						fail("%v", err)
 					}

@@ -2,7 +2,10 @@
 # lamp of §7.1 with @program/raw, Fran rubs it, and the genie appears for
 # both Fran and Michelle, with the prose the interpreter wrote. Rubbing it
 # again finds it cold. The interpreter's answers come from the replay
-# cassette brass-lamp.json, so this runs offline.
+# cassette brass-lamp.json, so this runs offline. They were recorded on
+# Dec 26, 2026 through the manual provider (design §14.5), each written by
+# a fresh Claude session that saw only the prompt, so they are not the
+# configured model's; issue #78 asks for them to be re-recorded from it.
 @cassette brass-lamp.json
 
 @player Fran secret
@@ -45,12 +48,15 @@ ada< Fran takes the brass lamp.
 # read the room's line.
 fran> rub lamp
 fran< You rub the brass lamp...
-fran< The metal grows warm under your palm. Purple smoke pours from the spout and
-fran< gathers into a towering genie.
+fran< The brass lamp shudders in your hands, and thick purple smoke billows from its
+fran< spout. The smoke swirls and gathers into the shape of a genie, which hovers
+fran< before you as the lamp grows cold and tarnished.
 fran<.
-michelle< Purple smoke erupts from Fran's lamp, coalescing into a towering genie!
+michelle< Fran rubs the brass lamp, and thick purple smoke billows from its spout. The
+michelle< smoke swirls and gathers into the shape of a genie, which hovers in the air.
 michelle<.
-ada< Purple smoke erupts from Fran's lamp, coalescing into a towering genie!
+ada< Fran rubs the brass lamp, and thick purple smoke billows from its spout. The
+ada< smoke swirls and gathers into the shape of a genie, which hovers in the air.
 ada<.
 
 michelle> look
@@ -61,8 +67,7 @@ michelle< You see Wizard, an oak chest, Fran, Ada and a genie here.
 # The genie never appears twice.
 fran> rub lamp
 fran< You rub the brass lamp...
-fran< The lamp merely feels cold under your hand. Looking closely, you notice faint
-fran< scratches near the spout.
+fran< The brass lamp merely feels cold beneath your fingers. Nothing else happens.
 fran<.
 michelle<.
 fran> look lamp

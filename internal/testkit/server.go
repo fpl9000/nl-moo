@@ -92,7 +92,7 @@ type Options struct {
 	// as a server with no API key does: its fallback rule, if any.
 	Interp exec.Interpreter
 	// NLTimeout, if set, replaces the orchestrator's 30-second timeout for
-	// one inference.
+	// one inference; a negative value means no limit.
 	NLTimeout time.Duration
 }
 

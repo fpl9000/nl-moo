@@ -761,6 +761,8 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 is a strict chain. M6b needs
 2. **Recorded cassettes.** For integration and transcript tests, the replaying interpreter looks up each sealed prompt by a SHA-256 hash of its tier plus its exact bytes and returns the response recorded earlier from the real model. Running with `NLMOO_RECORD=1` and an API key re-records them. If `prompt.go` changes, the hashes change, the cassette misses, and the test fails with a "re-record" message. That is intentional, because a prompt change is a behavior change and deserves a fresh look; the alternative of keying cassettes by test scenario survives preamble edits but can hide them. Which to prefer was question C3, decided Dec 23, 2026 for the prompt hash.
 3. **Live smoke tests.** Behind a Go build tag, so `go test -tags live ./...` runs them and an ordinary `go test` never does. They make a handful of real calls with a hard token cap and are run by hand, never in CI.
 
+**Manual provider (test tooling, added Dec 26, 2026, outside the milestones):** `inference_provider = "manual"` writes each prompt to a file and waits for an answer written by a test driver, so inference paths and cassettes can be exercised in a sandbox with no API key (design §14.5; how to use it is in `CONTRIBUTING.md`).
+
 **Everything else** uses ordinary unit tests, table-driven tests, fuzzing for the parser and validator, golden files for prompts and rendered output, `-race` everywhere, and the multi-player session transcripts introduced at M6.
 
 ## 5. Gaps and open questions

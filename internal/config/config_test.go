@@ -57,6 +57,7 @@ func TestMissingDefaultFileFallsBackToDefaults(t *testing.T) {
 	if abs, err := filepath.Abs(want.SSHHostKey); err == nil {
 		want.SSHHostKey = abs
 	}
+	want.ManualInferenceDir, _ = filepath.Abs(filepath.Join(dir, want.ManualInferenceDir))
 	if l.Config != want || l.Path != "" || len(l.Notes) != 1 {
 		t.Errorf("got %+v (path %q, notes %q)\nwant %+v", l.Config, l.Path, l.Notes, want)
 	}
@@ -155,5 +156,41 @@ func TestModelsAndConcurrency(t *testing.T) {
 		if _, err := Parse(text); err == nil {
 			t.Errorf("%q parsed", text)
 		}
+	}
+}
+
+// The manual provider's settings (design §14.5): the provider's name is
+// checked, its directory may not be empty when it is chosen, and a relative
+// directory resolves against the file like any other path.
+func TestInferenceProvider(t *testing.T) {
+	c, err := Parse("")
+	if err != nil || c.InferenceProvider != ProviderAnthropic || c.ManualInferenceDir != "inference" {
+		t.Fatalf("defaults: %q %q %v", c.InferenceProvider, c.ManualInferenceDir, err)
+	}
+	if c, err := Parse("inference_provider = \"manual\"\n"); err != nil || c.InferenceProvider != ProviderManual {
+		t.Errorf("manual: %q %v", c.InferenceProvider, err)
+	}
+	for _, text := range []string{
+		"inference_provider = \"openai\"\n",
+		"inference_provider = \"\"\n",
+		"inference_provider = \"manual\"\nmanual_inference_dir = \"\"\n",
+	} {
+		if _, err := Parse(text); err == nil {
+			t.Errorf("%q parsed", text)
+		}
+	}
+	// An empty directory is allowed while the provider is the API's.
+	if _, err := Parse("manual_inference_dir = \"\"\n"); err != nil {
+		t.Errorf("empty dir with the API provider: %v", err)
+	}
+
+	dbDir, cfgDir := t.TempDir(), t.TempDir()
+	cfg := write(t, cfgDir, "m.toml", "inference_provider = \"manual\"\nmanual_inference_dir = \"answers/here\"\n")
+	l, err := Load(filepath.Join(dbDir, "world.db"), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, _ := filepath.Abs(filepath.Join(cfgDir, "answers", "here")); l.ManualInferenceDir != want {
+		t.Errorf("manual_inference_dir = %q, want %q", l.ManualInferenceDir, want)
 	}
 }

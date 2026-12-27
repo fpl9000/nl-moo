@@ -34,6 +34,10 @@ type Setup struct {
 	// Notes are lines for the server's log saying which, and which model
 	// serves each care level. They never contain the key.
 	Notes []string
+	// Manual is the manual provider (design §14.5) when the configuration
+	// chooses it, and nil otherwise. The server turns off the inference
+	// timeout when it is set, and points its Announce at the log.
+	Manual *ManualSender
 }
 
 // Open builds the interpreter that the configuration describes, reading the
@@ -48,6 +52,8 @@ type Setup struct {
 //   - An unset or empty key variable builds no interpreter either, and the
 //     world starts mechanical_only, with a note in the log, rather than the
 //     server refusing to start.
+//   - inference_provider = "manual" builds the stack on the manual
+//     provider of design §14.5 instead of the API's, and reads no key.
 //   - Otherwise the stack is the Anthropic API sender, the retrying,
 //     counting Client, and the Queue in front of it, which lets
 //     max_concurrent_inferences requests reach the API at once.
@@ -56,6 +62,19 @@ func Open(cfg config.Config, getenv func(string) string, extra ...option.Request
 		return Setup{MechanicalOnly: true, Notes: []string{
 			"mechanical_only is on in the configuration, so no natural-language method will be interpreted (§14.4)",
 		}}
+	}
+	if cfg.InferenceProvider == config.ProviderManual {
+		manual := NewManualSender(cfg.ManualInferenceDir)
+		client := NewClient(cfg.Models, manual, nil, nil)
+		return Setup{
+			Interp: &Interpreter{Queue: NewQueue(client, cfg.MaxConcurrentInferences), Client: client},
+			Manual: manual,
+			Notes: []string{fmt.Sprintf(
+				"inference_provider is \"manual\": natural-language methods are answered by hand, not by a model. "+
+					"Each prompt is written to %s as req-NNNN.txt, and the server waits, with no timeout, for resp-NNNN.txt "+
+					"(design §14.5). This is for testing, not for a real world; no API key is read",
+				cfg.ManualInferenceDir)},
+		}
 	}
 	key := getenv(cfg.APIKeyEnv)
 	if key == "" {
