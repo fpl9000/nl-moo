@@ -257,6 +257,40 @@ func TestTimeoutRunsFallback(t *testing.T) {
 	}
 }
 
+// deadlineSpy passes each request on, noting whether its context had a
+// deadline.
+type deadlineSpy struct {
+	exec.Interpreter
+	hadDeadline []bool
+}
+
+func (d *deadlineSpy) Complete(ctx context.Context, p exec.SealedPrompt, tier world.CareLevel) (exec.Completion, error) {
+	_, ok := ctx.Deadline()
+	d.hadDeadline = append(d.hadDeadline, ok)
+	return d.Interpreter.Complete(ctx, p, tier)
+}
+
+// TestNoTimeout: a negative Timeout, which the server sets for the manual
+// provider (design §14.5), sends the request with no deadline at all, while
+// the default sends it with one.
+func TestNoTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		timeout  time.Duration
+		deadline bool
+	}{{0, true}, {-1, false}} {
+		f := newFx(t, nil)
+		spy := &deadlineSpy{Interpreter: f.interp}
+		f.o.Interp, f.o.Timeout = spy, tc.timeout
+		f.interp.Then(testkit.Reply{Text: f.genieDoc()})
+		if res := f.rub(); res.Outcome != exec.Committed {
+			t.Fatalf("timeout %v: outcome %v (%s)", tc.timeout, res.Outcome, res.Detail)
+		}
+		if len(spy.hadDeadline) != 1 || spy.hadDeadline[0] != tc.deadline {
+			t.Errorf("timeout %v: deadlines %v", tc.timeout, spy.hadDeadline)
+		}
+	}
+}
+
 // TestErrorRunsAncestorRule: the API fails, and the lamp has no fallback
 // of its own, so the nearest ancestor's rule of the same name runs, with
 // this still the lamp (§4.3).

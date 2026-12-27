@@ -16,7 +16,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/fpl9000/nl-moo/internal/config"
 	"github.com/fpl9000/nl-moo/internal/exec"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
@@ -215,5 +217,67 @@ func TestScripted(t *testing.T) {
 	calls := s.Calls()
 	if len(calls) != 4 || calls[0].Priority != exec.PriorityHook || calls[2].Prompt.User[1].Text != "3" {
 		t.Errorf("calls %+v", calls)
+	}
+}
+
+// Recording with NLMOO_MANUAL_DIR sends a miss to the manual provider of
+// design §14.5, and files its answer in the cassette under the prompt's
+// key, marked with the "manual:" model, so that replaying then needs
+// neither a key nor the directory.
+func TestCassetteRecordsManually(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "manual.json")
+	dir := filepath.Join(t.TempDir(), "inference")
+	t.Run("record", func(t *testing.T) {
+		t.Setenv(RecordEnv, "1")
+		t.Setenv(ManualEnv, dir)
+		if !ManualRecording() {
+			t.Fatal("ManualRecording is false")
+		}
+		r := Cassette(t, path)
+		if !r.Recording() {
+			t.Fatal("not recording")
+		}
+		done := make(chan exec.Completion, 1)
+		go func() {
+			c, err := r.Complete(context.Background(), lampPrompt("rub it"), world.CareNormal)
+			if err != nil {
+				t.Error(err)
+			}
+			done <- c
+		}()
+		req := filepath.Join(dir, "req-0001.txt")
+		var got []byte
+		for i := 0; i < 200 && got == nil; i++ {
+			got, _ = os.ReadFile(req)
+			time.Sleep(20 * time.Millisecond)
+		}
+		if string(got) != lampPrompt("rub it").Text() {
+			t.Fatalf("request %q", got)
+		}
+		resp := filepath.Join(dir, "resp-0001.txt")
+		if err := os.WriteFile(resp+".part", []byte(`{"result":"ok"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(resp+".part", resp); err != nil {
+			t.Fatal(err)
+		}
+		if c := <-done; c.Text != `{"result":"ok"}` || c.Model != "manual:"+config.DefaultNormalModel {
+			t.Errorf("completion %+v", c)
+		}
+	})
+	// The cassette was saved when the subtest ended, and replays offline.
+	if ManualRecording() {
+		t.Fatal("the environment leaked out of the subtest")
+	}
+	play, err := NewReplayer(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := play.Complete(context.Background(), lampPrompt("rub it"), world.CareNormal)
+	if err != nil || c.Text != `{"result":"ok"}` || c.Model != "manual:"+config.DefaultNormalModel {
+		t.Errorf("replayed %+v %v", c, err)
+	}
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), "manual provider") {
+		t.Errorf("the cassette's note does not explain manual answers: %s", data)
 	}
 }

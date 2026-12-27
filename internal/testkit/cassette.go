@@ -23,6 +23,14 @@ package testkit
 // rewritten to hold exactly the responses the run used, in the order first
 // used, so responses to prompts that no longer occur drop out. To record a
 // cassette afresh, delete it first.
+//
+// Where no API key is available, as in a cloud sandbox, set NLMOO_MANUAL_DIR
+// to an absolute directory as well, and the misses go to the manual
+// provider of design §14.5 instead: each prompt is written to that directory
+// as req-NNNN.txt, and the test waits, with no timeout, for resp-NNNN.txt.
+// The answers are filed under the same keys, with the model recorded as
+// "manual:" and the configured model, so a cassette shows which answers no
+// model wrote. CONTRIBUTING.md says how to answer the requests honestly.
 
 import (
 	"context"
@@ -43,10 +51,23 @@ import (
 // RecordEnv is the environment variable that turns on recording.
 const RecordEnv = "NLMOO_RECORD"
 
+// ManualEnv is the environment variable that, while recording, sends
+// misses to the manual provider (design §14.5) in the directory it names,
+// instead of to the API.
+const ManualEnv = "NLMOO_MANUAL_DIR"
+
+// ManualRecording reports whether this test run records cassettes through
+// the manual provider, whose answers take minutes, so the transcript runner
+// waits for output and for inferences with no practical limit.
+func ManualRecording() bool {
+	return os.Getenv(RecordEnv) == "1" && os.Getenv(ManualEnv) != ""
+}
+
 // cassetteNote is written at the top of every cassette file, so that a
 // reader who finds one knows what it is.
 const cassetteNote = "Model responses recorded for NL-MOO tests (internal/testkit/cassette.go). " +
 	"Each is filed under the SHA-256 of its tier and prompt; the prompt is copied here for reading only. " +
+	"A model beginning \"manual:\" means the answer was written through the manual provider (design §14.5), not by that model. " +
 	"Re-record with NLMOO_RECORD=1 and ANTHROPIC_API_KEY set."
 
 // cassetteFile is a cassette as it is stored.
@@ -185,17 +206,30 @@ var _ exec.Interpreter = (*Replayer)(nil)
 //
 // With NLMOO_RECORD=1 it records instead, sending misses to the real model
 // through internal/interp with the default models and the key in
-// ANTHROPIC_API_KEY, and saves the cassette when the test ends. Recording
-// without a key fails the test at once rather than writing an empty
-// cassette.
+// ANTHROPIC_API_KEY, or, with NLMOO_MANUAL_DIR set too, to the manual
+// provider in that directory, and saves the cassette when the test ends.
+// Recording with neither fails the test at once rather than writing an
+// empty cassette.
 func Cassette(t testing.TB, path string) *Replayer {
 	t.Helper()
 	var live exec.Interpreter
 	if os.Getenv(RecordEnv) == "1" {
 		cfg := config.Default()
+		if dir := os.Getenv(ManualEnv); dir != "" {
+			if !filepath.IsAbs(dir) {
+				// go test runs each package in its own directory, so a
+				// relative path would mean a different place for each.
+				t.Fatalf("%s must be an absolute path, not %q", ManualEnv, dir)
+			}
+			cfg.InferenceProvider, cfg.ManualInferenceDir = config.ProviderManual, dir
+		}
 		s := interp.Open(cfg, os.Getenv)
 		if s.Interp == nil {
-			t.Fatalf("%s=1 needs an API key in %s to record %s", RecordEnv, cfg.APIKeyEnv, path)
+			t.Fatalf("%s=1 needs an API key in %s, or %s for the manual provider, to record %s",
+				RecordEnv, cfg.APIKeyEnv, ManualEnv, path)
+		}
+		if s.Manual != nil {
+			s.Manual.Announce = func(line string) { fmt.Fprintf(os.Stderr, "testkit: %s: %s\n", t.Name(), line) }
 		}
 		live = s.Interp
 	}

@@ -43,8 +43,9 @@ func runServe(args []string, c *console) int {
 	fs := flag.NewFlagSet("nl-moo serve", flag.ContinueOnError)
 	fs.SetOutput(c.stderr)
 	cfgPath := fs.String("config", "", "read the configuration from this `file` instead of nl-moo.toml beside the database")
+	provider := fs.String("inference-provider", "", "answer natural-language methods with this `provider`, \"anthropic\" or \"manual\", instead of the configuration's inference_provider; \"manual\" is for testing (design §14.5)")
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), "Usage: nl-moo serve [-config <file>] <db>\n\nServes the world database <db> to telnet and SSH players.\n\nFlags:\n")
+		fmt.Fprintf(fs.Output(), "Usage: nl-moo serve [-config <file>] [-inference-provider <provider>] <db>\n\nServes the world database <db> to telnet and SSH players.\n\nFlags:\n")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -64,24 +65,32 @@ func runServe(args []string, c *console) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	logger := log.New(c.stderr, "nl-moo: ", log.LstdFlags)
-	if err := serve(ctx, fs.Arg(0), *cfgPath, logger, nil); err != nil {
+	if err := serve(ctx, fs.Arg(0), *cfgPath, *provider, logger, nil); err != nil {
 		fmt.Fprintf(c.stderr, "nl-moo serve: %v\n", err)
 		return exitFail
 	}
 	return exitOK
 }
 
-// serve serves the world at dbPath until ctx is cancelled. ready, if not
-// nil, receives the telnet listener's address once it is listening, which
-// is how tests find the port when the configuration asks for port 0.
 // listening holds the addresses the server listens on, for a test: each is
 // "" when its listener is off.
 type listening struct{ Telnet, SSH string }
 
-func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, ready func(listening)) error {
+// serve serves the world at dbPath until ctx is cancelled. provider, if not
+// empty, replaces the configuration's inference_provider
+// (-inference-provider). ready, if not nil, receives the telnet listener's
+// address once it is listening, which is how tests find the port when the
+// configuration asks for port 0.
+func serve(ctx context.Context, dbPath, cfgPath, provider string, logger *log.Logger, ready func(listening)) error {
 	cfg, err := config.Load(dbPath, cfgPath)
 	if err != nil {
 		return err
+	}
+	if provider != "" {
+		if provider != config.ProviderAnthropic && provider != config.ProviderManual {
+			return fmt.Errorf("-inference-provider must be %q or %q, not %q", config.ProviderAnthropic, config.ProviderManual, provider)
+		}
+		cfg.InferenceProvider = provider
 	}
 	if cfg.Path != "" {
 		logger.Printf("read the configuration from %s", cfg.Path)
@@ -142,6 +151,13 @@ func serve(ctx context.Context, dbPath, cfgPath string, logger *log.Logger, read
 	}}
 	if inference.Interp != nil {
 		nl.Interp = inference.Interp
+	}
+	// The manual provider's answers are written by a test driver and take
+	// minutes, so its inferences have no timeout, and the log names each
+	// request file as it is written (design §14.5).
+	if inference.Manual != nil {
+		nl.Timeout = -1
+		inference.Manual.Announce = func(line string) { logger.Print(line) }
 	}
 	srv, err := session.NewServer(session.Options{Engine: eng, Store: st, Bus: b, Config: cfg.Config, Log: logger, NL: nl})
 	if err != nil {

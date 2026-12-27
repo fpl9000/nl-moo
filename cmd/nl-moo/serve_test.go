@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -44,7 +45,7 @@ func TestServe(t *testing.T) {
 	addrc := make(chan listening, 1)
 	errc := make(chan error, 1)
 	go func() {
-		errc <- serve(ctx, db, "", log.New(io.Discard, "", 0), func(a listening) { addrc <- a })
+		errc <- serve(ctx, db, "", "", log.New(io.Discard, "", 0), func(a listening) { addrc <- a })
 	}()
 	var addr string
 	select {
@@ -150,7 +151,7 @@ func TestServeSSH(t *testing.T) {
 		addrc := make(chan listening, 1)
 		errc := make(chan error, 1)
 		go func() {
-			errc <- serve(ctx, db, "", log.New(io.Discard, "", 0), func(a listening) { addrc <- a })
+			errc <- serve(ctx, db, "", "", log.New(io.Discard, "", 0), func(a listening) { addrc <- a })
 		}()
 		select {
 		case a := <-addrc:
@@ -213,4 +214,121 @@ func TestServeSSH(t *testing.T) {
 	if !bytes.Equal(key1, key2) {
 		t.Error("the host key changed across a restart")
 	}
+}
+
+// TestServeManual runs "nl-moo serve -inference-provider manual" (design
+// §14.5): a wizard gives the demo lamp a natural-language method over
+// telnet, rubs it, and the prompt appears as inference/req-0001.txt beside
+// the database. Nothing reaches the player until the answer is written,
+// however long that takes, and then the answer's prose does.
+func TestServeManual(t *testing.T) {
+	dir := t.TempDir()
+	db := filepath.Join(dir, "world.db")
+	hash, err := password.HashWith("pw", cheap)
+	must(t, err)
+	must(t, createWorld(db, hash, true))
+	must(t, os.WriteFile(filepath.Join(dir, "nl-moo.toml"), []byte("telnet_listen = \"127.0.0.1:0\"\n"), 0o600))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var logged syncBuffer
+	addrc := make(chan listening, 1)
+	errc := make(chan error, 1)
+	go func() {
+		errc <- serve(ctx, db, "", "manual", log.New(&logged, "", 0), func(a listening) { addrc <- a })
+	}()
+	var addr string
+	select {
+	case a := <-addrc:
+		addr = a.Telnet
+	case err := <-errc:
+		t.Fatalf("serve: %v", err)
+	}
+	conn, err := net.Dial("tcp", addr)
+	must(t, err)
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(30 * time.Second))
+	r := bufio.NewReader(conn)
+	lines := make(chan string, 100)
+	go func() {
+		for {
+			l, err := r.ReadString('\n')
+			if err != nil {
+				close(lines)
+				return
+			}
+			lines <- strings.TrimRight(l, "\r\n")
+		}
+	}()
+	readUntil := func(want string) {
+		t.Helper()
+		for l := range lines {
+			if strings.Contains(l, want) {
+				return
+			}
+		}
+		t.Fatalf("the connection ended before %q", want)
+	}
+	readUntil("Welcome")
+	conn.Write([]byte("connect Wizard pw\r\n"))
+	readUntil("You see a brass lamp")
+	conn.Write([]byte("@program/raw lamp.rub\r\n" +
+		`{"signature": "this none none", "body": "Tell the rubber that the lamp feels warm.", ` +
+		`"contract": {"writes": [], "moves": [], "messages": ["caller"], "calls": [], "random": false}, ` +
+		`"care": "routine", "reads": []}` + "\r\n.\r\n"))
+	readUntil("Saved rub on the brass lamp")
+	conn.Write([]byte("rub lamp\r\n"))
+	readUntil("You rub the brass lamp...")
+
+	// The request is written, and the player waits with nothing more to
+	// read until the answer is written. (That the wait has no deadline at
+	// all is tested in internal/exec, TestNoTimeout.)
+	req := filepath.Join(dir, "inference", "req-0001.txt")
+	var prompt []byte
+	for i := 0; i < 100 && prompt == nil; i++ {
+		prompt, _ = os.ReadFile(req)
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !bytes.Contains(prompt, []byte("Tell the rubber that the lamp feels warm.")) || !bytes.HasPrefix(prompt, []byte("[system]\n")) {
+		t.Fatalf("request file %s: %q", req, prompt)
+	}
+	select {
+	case l := <-lines:
+		t.Fatalf("the player read %q before an answer was written", l)
+	case <-time.After(500 * time.Millisecond):
+	}
+	if !strings.Contains(logged.String(), req) || !strings.Contains(logged.String(), `inference_provider is "manual"`) {
+		t.Errorf("log %q", logged.String())
+	}
+
+	resp := filepath.Join(dir, "inference", "resp-0001.txt")
+	must(t, os.WriteFile(resp+".part", []byte(`{"effects": [], "messages": [{"scope": "caller", "text": "The lamp is warm to the touch."}], "result": "ok", "reason": null}`), 0o600))
+	must(t, os.Rename(resp+".part", resp))
+	readUntil("The lamp is warm to the touch.")
+	cancel()
+	select {
+	case err := <-errc:
+		must(t, err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("serve did not stop")
+	}
+}
+
+// syncBuffer is a strings.Builder that the server's logger and the test
+// may use at once.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }

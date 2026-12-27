@@ -93,6 +93,18 @@ type Config struct {
 	// the API at once; the rest wait in its priority queue (§15.4). It
 	// should stay within the API account's rate limits. At least 1.
 	MaxConcurrentInferences int `toml:"max_concurrent_inferences"`
+	// InferenceProvider says what answers the interpreter's prompts:
+	// "anthropic" (the default) sends them to the Anthropic API, and
+	// "manual" writes each one to a file in ManualInferenceDir and waits,
+	// with no timeout, for its answer in another file (design §14.5). The
+	// manual provider is for testing the inference code paths where no API
+	// key is available, not for a real world. "nl-moo serve
+	// -inference-provider" overrides it.
+	InferenceProvider string `toml:"inference_provider"`
+	// ManualInferenceDir is the directory of the manual provider's request
+	// and answer files (design §14.5). Relative paths are resolved against
+	// the file's directory, as ssh_host_key's are.
+	ManualInferenceDir string `toml:"manual_inference_dir"`
 	// ParserStage2 turns on the LLM fallback parse of §9.1 (M13). Until
 	// then a line that stage 1 cannot place gets "I don't understand that."
 	ParserStage2 bool `toml:"parser_stage2"`
@@ -154,6 +166,12 @@ const (
 	DefaultHighModel    = "claude-opus-5-6"
 )
 
+// The values of inference_provider (design §14.5).
+const (
+	ProviderAnthropic = "anthropic"
+	ProviderManual    = "manual"
+)
+
 // Default returns the documented default of every setting (§9.2, §12.5,
 // §14.4; plan B28).
 func Default() Config {
@@ -166,6 +184,8 @@ func Default() Config {
 		MechanicalOnly:            false,
 		Models:                    Models{Routine: DefaultRoutineModel, Normal: DefaultNormalModel, High: DefaultHighModel},
 		MaxConcurrentInferences:   4,
+		InferenceProvider:         ProviderAnthropic,
+		ManualInferenceDir:        "inference",
 		ParserStage2:              true,
 		OpenRegistration:          false,
 		RegistrationRateLimit:     1,
@@ -222,14 +242,23 @@ func Load(dbPath, explicit string) (*Loaded, error) {
 	// Resolve relative paths against the directory of the file, which is
 	// the database's directory when there is no file.
 	base := filepath.Dir(path)
-	if cfg.SSHHostKey != "" && !filepath.IsAbs(cfg.SSHHostKey) {
-		cfg.SSHHostKey = filepath.Join(base, cfg.SSHHostKey)
-		if abs, err := filepath.Abs(cfg.SSHHostKey); err == nil {
-			cfg.SSHHostKey = abs
-		}
-	}
+	cfg.SSHHostKey = resolve(base, cfg.SSHHostKey)
+	cfg.ManualInferenceDir = resolve(base, cfg.ManualInferenceDir)
 	out.Config = cfg
 	return out, nil
+}
+
+// resolve makes a relative path absolute against base, the directory of
+// the configuration file. An empty or absolute path is returned unchanged.
+func resolve(base, p string) string {
+	if p == "" || filepath.IsAbs(p) {
+		return p
+	}
+	p = filepath.Join(base, p)
+	if abs, err := filepath.Abs(p); err == nil {
+		p = abs
+	}
+	return p
 }
 
 // Parse decodes a configuration from TOML text over the defaults, refusing
@@ -304,6 +333,15 @@ func (c *Config) check() error {
 		if strings.TrimSpace(m.v) != m.v {
 			return fmt.Errorf("%s has spaces around the model ID %q", m.key, m.v)
 		}
+	}
+	switch c.InferenceProvider {
+	case ProviderAnthropic:
+	case ProviderManual:
+		if strings.TrimSpace(c.ManualInferenceDir) == "" {
+			return errors.New("manual_inference_dir may not be empty when inference_provider is \"manual\"")
+		}
+	default:
+		return fmt.Errorf("inference_provider must be %q or %q (it is %q)", ProviderAnthropic, ProviderManual, c.InferenceProvider)
 	}
 	if c.TelnetListen == "" && c.SSHListen == "" {
 		return errors.New("telnet_listen and ssh_listen are both empty, so no one could connect")

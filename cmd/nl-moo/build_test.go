@@ -89,7 +89,7 @@ func startServing(t *testing.T, db string) (string, func()) {
 	addrc := make(chan listening, 1)
 	errc := make(chan error, 1)
 	go func() {
-		errc <- serve(ctx, db, "", log.New(io.Discard, "", 0), func(a listening) { addrc <- a })
+		errc <- serve(ctx, db, "", "", log.New(io.Discard, "", 0), func(a listening) { addrc <- a })
 	}()
 	select {
 	case a := <-addrc:
