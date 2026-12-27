@@ -6,7 +6,63 @@ NL-MOO is a LambdaMOO-inspired virtual world. Players connect via SSH (or telnet
 
 ## Status
 
-This repository is at milestone **M9**. M0 to M7 built a playable world with no LLM anywhere: `nl-moo serve` serves it over telnet and SSH, players walk between rooms, take, drop, give and put things, open, close, lock and unlock containers, and talk (`say`, `emote`, `whisper`, `page`), wizards make players and hand out the wizard and programmer flags, and builders dig rooms, create objects and set their properties from inside the world (`@dig`, `@create`, `@set` and the rest), with wizards able to install natural-language methods with `@program/raw`. Every command so far is a mechanical method or a built-in. M8 adds the interpreter (`internal/interp`), the only part of the server that talks to a model: it picks a model for each care level, queues requests by priority, retries what is worth retrying and counts tokens, and it can be tried on its own with `nl-moo interp-smoke` (below). M9 runs natural-language methods through it: a command that reaches one prints a short line at once ("You rub the brass lamp..."), builds a snapshot of what the method may read and a sealed prompt, asks the model, checks its answer against the method's contract and the owner's permissions, and commits it, so the brass lamp of the design's worked example summons its genie for everyone in the room. Without an API key, such a method runs its plainer fallback rule, if it has one. Underneath are the object model and permission rules (`internal/world`), effect contracts and the validator (`internal/contract`), SQLite persistence (`internal/store`, pure Go), the starting world (`internal/bootstrap`), the single-writer engine (`internal/engine`), mechanical methods (`internal/mech`), the stage-1 parser (`internal/parser`), the telnet layer (`internal/telnet`), the SSH listener (`internal/sshserver`), the event bus (`internal/bus`), sessions and built-in commands (`internal/session`), `nl-moo.toml` (`internal/config`), and, new in M8, the interpreter's types and the execution log (`internal/exec`), the interpreter itself (`internal/interp`), and its test doubles (`internal/testkit`). Continuous integration runs on Linux and Windows and builds downloadable 64-bit executables for both.
+This repository is at milestone **M9**. The next milestone in the [plan](nl-moo-implementation-plan.md) is M10: care levels, verification, budgets and dry runs.
+
+### What works so far
+
+**M0 to M7: a playable world with no LLM anywhere.**
+
+- **Connecting:** `nl-moo serve` serves the world over telnet and SSH.
+- **Players** walk between rooms; take, drop, give and put things; open, close, lock and unlock containers; and talk with `say`, `emote`, `whisper` and `page`.
+- **Wizards** make players, hand out the wizard and programmer flags, and can install natural-language methods with `@program/raw`.
+- **Builders** dig rooms, create objects and set their properties from inside the world, with `@dig`, `@create`, `@set` and the rest.
+- Every command these milestones add is a mechanical method or a built-in.
+
+**M8: the interpreter** (`internal/interp`), the only part of the server that talks to a model. It:
+
+- picks a model for each care level;
+- queues requests by priority;
+- retries what is worth retrying;
+- counts tokens;
+- can be tried on its own with `nl-moo interp-smoke` (see [Running the server](#running-the-server)).
+
+**M9: natural-language methods, end to end.** A command that reaches a natural-language method:
+
+1. prints a short line at once, such as "You rub the brass lamp...";
+2. builds a snapshot of what the method may read, and a sealed prompt;
+3. asks the model;
+4. checks the model's answer against the method's contract and the owner's permissions;
+5. commits it.
+
+So the brass lamp of the design's worked example summons its genie for everyone in the room. Without an API key, such a method runs its plainer fallback rule, if it has one.
+
+**Outside the milestones: the manual inference provider.** This is test tooling (design §14.5): the server writes each prompt to a file and waits for someone to write the answer to another file, so that inference can be exercised with no API key. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to use it.
+
+### Packages
+
+| Package | What it holds |
+| --- | --- |
+| `internal/world` | The object model and permission rules |
+| `internal/contract` | Effect contracts and the validator |
+| `internal/store` | SQLite persistence (pure Go) |
+| `internal/bootstrap` | The starting world |
+| `internal/engine` | The single-writer engine |
+| `internal/mech` | Mechanical methods |
+| `internal/parser` | The stage-1 parser |
+| `internal/telnet` | The telnet layer |
+| `internal/sshserver` | The SSH listener |
+| `internal/bus` | The event bus |
+| `internal/session` | Sessions and built-in commands |
+| `internal/config` | Reading `nl-moo.toml` |
+| `internal/password` | Password hashing and random passwords |
+| `internal/exec` | The interpreter's types, the execution log, and (from M9) the snapshot builder, the prompt and the orchestrator |
+| `internal/interp` | The interpreter, including the manual provider |
+| `internal/testkit` | What tests share: an in-process server, the session-transcript runner, and the interpreter's test doubles |
+
+### Continuous integration
+
+- Runs the tests on Linux and on Windows.
+- Builds downloadable 64-bit executables for both on each merge to `main` that changes the program or its tests, and on each pushed release or milestone tag (see [Downloading a build](#downloading-a-build)). Pull requests are tested but not built into executables.
 
 ## Documents
 
