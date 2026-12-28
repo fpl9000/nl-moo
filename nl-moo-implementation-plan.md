@@ -742,8 +742,14 @@ The optional case of §8.7, in which a calling NL conversation writes its NL cal
 - wizard-only `@usage`, `@usage PLAYER` and `@usage OBJECT`, printing the day's and the last seven days' spend, highest first (§9.3, "Arguments of the other built-ins")
 - hot-object leases (§6)
 - only if profiling asks for it, a read model that shares the table of object pointers between commits instead of copying it (C2).
+- three commands that the Dec 28, 2026 comparison with LambdaCore's command set found missing, which Fran chose to have before the server runs unattended; none needs an inference, so each can land any time:
+    - `@move OBJECT to PLACE`, a fifth mechanical method on `#7` with `RunsAs: player`, whose contract and rule are in design §9.3, "Moving things": owners move what they own and themselves, wizards move anything and skip `accept`, a player goes only into a room or a vehicle unless a wizard moves them, only wizards move rooms, and an exit goes only into a room its mover owns
+    - `@audit` and `@audit PLAYER`, a built-in for every player that lists a player's objects in number order with where each is, then the count and quota (§9.3, "Listing what a player owns")
+    - wizard-only `@newt PLAYER` and `@unnewt PLAYER` (§9.3, "Barring a player"), with a `newted` column on `players` (§5) added by a schema migration under `PRAGMA user_version`: `connect` and SSH logins refuse a barred player only after the password checks out, a connected player is disconnected as by `quit`, a wizard cannot newt themselves, and each use appends a `login_barred` event with neither `room` nor `recipient`
 
 There is no TLS listener (design §13.4, decided Dec 21, 2026): the SSH listener of M6b is the encrypted way in.
+
+**Tests for the three commands:** session transcripts in `testdata/sessions/` for `@move` (an owner recovering an object from `#-1`, moving yourself into a room and the `look` that follows, a refusal from `accept`, each refusal case of the rule, and a wizard moving another player, who is told), `@audit` (exits, things in `#-1`, a player who owns nothing, and the count agreeing with `@quota`), and `@newt` (a barred login with the right and the wrong password, over telnet and SSH, disconnection of a connected player, the self-newt refusal, and `@unnewt`); a store test that the migration adds `newted` to an existing database; and help topics for all four commands.
 
 **Done when:** the server can run unattended for a week with backups and bounded log growth, with players connecting over SSH.
 
