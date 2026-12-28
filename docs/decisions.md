@@ -2,6 +2,26 @@
 
 A running log of decisions about NL-MOO's implementation, newest milestone last. Each entry says what was decided, when, and why, and points to the plan item (in [`nl-moo-implementation-plan.md`](../nl-moo-implementation-plan.md)) or design section (in [`llm-moo-design-v2.md`](https://github.com/fpl9000/ai-docs/blob/main/llm-moo-design-v2.md)) it settles. Proposed answers to the plan's section 5 specification gaps are added here in the pull request of the milestone that first needs them, so each one is reviewed where it matters.
 
+## Contents
+
+<!-- When you add a section to this file, such as one for a new milestone, add a link to it at the matching place in this list. -->
+
+- [Settled before M0](#settled-before-m0)
+- [M0](#m0)
+- [M1](#m1)
+- [M2](#m2)
+- [M3](#m3)
+- [M4](#m4)
+- [M5](#m5)
+- [M6](#m6)
+- [M6b](#m6b)
+- [After M6b](#after-m6b)
+- [M7](#m7)
+- [M8](#m8)
+- [Fixes from the user guide](#fixes-from-the-user-guide)
+- [M9](#m9)
+- [Manual inference provider](#manual-inference-provider)
+
 ## Settled before M0
 
 - **Repository and naming (plan A1), Nov 16, 2026.** The code lives in the public repository `fpl9000/nl-moo` with Go module path `github.com/fpl9000/nl-moo`. The executable is `nl-moo`, built from `cmd/nl-moo`, rather than the design's `moosd` (§14.1), and the design's `moosd.toml` config file (§14.4) correspondingly becomes `nl-moo.toml`.
