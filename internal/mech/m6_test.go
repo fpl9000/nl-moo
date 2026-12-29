@@ -66,8 +66,9 @@ func TestRemove(t *testing.T) {
 		r(f.fran)+": The oak chest is not here.")
 	must(t, f.w.Move(f.fran, f.room))
 
-	// Success, with an article, as "the brass lamp" from the open chest. The
-	// method is wizard-owned, so the move skips Fran's accept (§4.3).
+	// Success, with an article, as "the brass lamp" from the open chest. Fran
+	// typed it, so the move asks her accept, which the generic player's
+	// accepts everything (§4.3).
 	expect(t, f.do(t, f.fran, f.fromChest("the brass lamp")), mech.Done,
 		r(f.room)+": Fran takes the brass lamp from the oak chest.",
 		r(f.fran)+"> You take the brass lamp from the oak chest.")

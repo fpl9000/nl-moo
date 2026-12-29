@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/store"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
@@ -185,6 +186,13 @@ type Change struct {
 	// method_versions.saved_by (§5). Leave it zero when the transaction
 	// saves no method: #0 is never a player, so zero means Nothing here.
 	SavedBy world.PlayerID
+	// Accept holds the accept methods that the closure ran for a move the
+	// engine makes on its own, such as sending a disconnected player home
+	// (§4.3, "Refusing a move"; nl-moo issue 86), or nil if it ran none.
+	// Do logs each run as an execution of one invocation of its own,
+	// after the commit, and sends the owner of a failed accept method its
+	// diagnostic, as a rejection's owner gets one (§7.4).
+	Accept *mech.Acceptor
 }
 
 // TxFunc is a transaction closure, the unit of work of §14.3. It runs on
@@ -216,7 +224,14 @@ func (e *Engine) Do(ctx context.Context, fn TxFunc) (*Result, error) {
 		if err != nil {
 			return outcome{err: err}
 		}
+		acc, err := e.engineAccept(next, &ch)
+		if err != nil {
+			return outcome{err: err}
+		}
 		res, err := e.commit(base, next, ch)
+		if err == nil && acc != nil {
+			err = e.logExecutions(acc.withTx(res.Tx))
+		}
 		return outcome{res: res, err: err}
 	})
 	if err != nil {

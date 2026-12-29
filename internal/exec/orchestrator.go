@@ -386,7 +386,7 @@ func (r *run) attempt(ctx context.Context, snap *engine.Snapshot, attempt int) (
 
 	// Steps 2 to 6.
 	er, err := r.o.Engine.CommitEffects(ctx, engine.EffectsRequest{
-		Input: contract.Input{Contract: r.c, Doc: doc, Bindings: bd, Principal: r.principal, ActingAsPlayer: r.acting},
+		Input: contract.Input{Contract: r.c, Doc: doc, Bindings: bd, Principal: r.principal, ActingAsPlayer: r.acting, TypedRoot: r.req.Typed},
 		Reads: reads, Actor: r.req.Actor, RunAccept: true,
 	})
 	if err != nil {

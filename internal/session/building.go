@@ -564,18 +564,12 @@ func (s *Session) recycle(args string) bool {
 			vanish = capFirst(theName(w, obj)) + " vanishes."
 		}
 		room := w.RoomOf(obj)
-		start, _ := bootstrap.SystemName(w, "player_start")
+		acc := s.srv.opt.Engine.NewAcceptor(w)
 		home := func(p world.ObjID) world.ObjID {
 			// A player inside goes home, or to $player_start when the
-			// home is the recycled object or not valid (§9.3).
-			h := homeOf(w, p)
-			if h == obj || !w.IsLive(h) {
-				h = start
-			}
-			if h == obj {
-				return world.Nothing
-			}
-			return h
+			// home is the recycled object, not valid, or refuses them
+			// (§9.3; §4.3, "Refusing a move").
+			return homeOf(w, p, world.Nothing, obj, acc)
 		}
 		rep, err := w.Recycle(obj, home)
 		if err != nil {
@@ -602,7 +596,7 @@ func (s *Session) recycle(args string) bool {
 			events = append(events, movedEvent(world.Moved{Obj: id, From: obj, To: world.Nothing}))
 		}
 		events = append(events, movedEvent(world.Moved{Obj: obj, From: rep.Location, To: world.Nothing}))
-		return strings.Join(lines, "\n"), engine.Change{Events: events}, nil
+		return strings.Join(lines, "\n"), engine.Change{Events: events, Accept: acc}, nil
 	})
 	return false
 }
