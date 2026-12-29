@@ -246,9 +246,8 @@ func TestAccept(t *testing.T) {
 	expect(t, stash(f.chest), mech.Done, r(f.fran)+": Stashed.")
 	expect(t, stash(f.hall), mech.Done, r(f.fran)+": Stashed.")
 
-	// The shipped put is wizard-owned, so it skips accept: its own guard
-	// is what refuses a closed chest. A wizard-owned method that moves
-	// into a closed chest is not asked at all.
+	// A wizard-owned method that moves into a closed chest is not asked
+	// at all when code calls it (a typed one is: TestAcceptTypedCommand).
 	f.set(t, f.chest, "open", "false")
 	f.method(t, f.lamp, f.wiz, "stash", "this none none", 0,
 		`{"moves": [{"object": "this", "to": ["args.into"]}], "messages": ["caller", "caller.location"]}`,
@@ -257,6 +256,44 @@ func TestAccept(t *testing.T) {
 	expect(t, stash(f.chest), mech.Done, r(f.fran)+": Stashed.")
 	if f.loc(t, f.lamp) != f.chest {
 		t.Error("the wizard's move did not happen")
+	}
+}
+
+// TestAcceptTypedCommand: a wizard-owned command that a player who is not
+// a wizard typed asks the destination's accept, as the shipped go, take,
+// drop, give, put and remove must for a lock to work (§4.3, "Refusing a
+// move"; nl-moo issue 85). A wizard who types it skips the check, and so
+// does the same method run as code runs it.
+func TestAcceptTypedCommand(t *testing.T) {
+	f := newFx(t)
+	f.method(t, f.chest, f.wiz, "stuff", "any in this", 0,
+		`{"moves": [{"object": "dobj", "to": ["this"]}], "messages": ["caller"]}`,
+		`{"v": 1, "cases": [], "else": {"result": "ok", "effects": [{"op": "move", "obj": "dobj", "to": "this"}],
+		  "messages": [{"scope": "caller", "text": "Stuffed."}]}}`)
+	stuff := func(player world.ObjID, typed bool) *mech.Result {
+		return f.do(t, player, cmd{this: f.chest, verb: "stuff", dobj: f.lamp, prep: "in", notTyped: !typed})
+	}
+	// The chest is closed, so its accept refuses Fran's typed command,
+	// and the accept run is logged as the method's callee.
+	res := stuff(f.fran, true)
+	expect(t, res, mech.Refused, r(f.fran)+": The oak chest is closed.")
+	if x := res.Executions; len(x) != 2 || x[1].Name != "accept" || x[1].Parent != 0 {
+		t.Errorf("executions %+v", x)
+	}
+	if f.loc(t, f.lamp) != f.room {
+		t.Fatal("the lamp moved")
+	}
+	// Not typed, the wizard's method skips accept, as before.
+	expect(t, stuff(f.fran, false), mech.Done, r(f.fran)+": Stuffed.")
+	must(t, f.w.Move(f.lamp, f.room))
+	// A wizard who types it skips accept too.
+	expect(t, stuff(f.wiz, true), mech.Done, r(f.wiz)+": Stuffed.")
+	must(t, f.w.Move(f.lamp, f.room))
+	// Open, the chest accepts Fran's typed command.
+	f.set(t, f.chest, "open", "true")
+	expect(t, stuff(f.fran, true), mech.Done, r(f.fran)+": Stuffed.")
+	if f.loc(t, f.lamp) != f.chest {
+		t.Error("the lamp is not in the chest")
 	}
 }
 
@@ -310,6 +347,9 @@ func TestRunsAsPlayer(t *testing.T) {
 	// A move into a closed chest asks accept, though the method is a
 	// wizard's, because it acts as the player.
 	expect(t, paint(f.fran, f.chest, "hide", ""), mech.Refused, r(f.fran)+": The oak chest is closed.")
+	// A wizard who types it skips accept, as a wizard's move does (§4.3;
+	// §9.3, "@move").
+	expect(t, paint(f.wiz, f.chest, "hide", ""), mech.Done, r(f.wiz)+": Hidden.")
 	// Not typed, it may not act as the player.
 	res = f.do(t, f.fran, cmd{this: f.fran, verb: "@paint", dobj: f.lamp, args: map[string]string{"what": "colour", "colour": "blue"}, notTyped: true})
 	expectFail(t, res, string(contract.RejectedContract), "acts as the typing player")

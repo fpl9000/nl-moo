@@ -1,0 +1,116 @@
+# Locked rooms and containers (design §4.3, "Refusing a move"; nl-moo
+# issues 85 and 86). The shipped commands that move things are
+# wizard-owned, but a move made by one that a player who is not a wizard
+# typed still asks the destination's accept method. A wizard who types it
+# skips the check. The trip home of a disconnecting player asks the home
+# room too, and goes to $player_start when it refuses.
+
+@player Fran secret
+@player Ada secret wizard
+@login Fran secret
+@login Ada secret
+@flush fran
+@flush ada
+
+# A wizard locks a room by overriding accept on it.
+ada> @dig Vault
+ada< Made the room Vault (#22).
+ada>! @program/raw #22.accept
+ada>! {"signature": "system:accept", "contract": {"messages": ["caller"]},
+ada>!  "rule": {"v": 1, "cases": [], "else": {"result": "refuse", "messages": [
+ada>!    {"scope": "caller", "text": "The vault is locked."}]}}}
+ada> .
+ada<* Saved accept on the Vault (#22), version 1.
+ada> @dig vault to #22
+ada< Made the exit vault (#23) from the first room (#14) to the Vault (#22).
+
+# Walking through the exit is go, wizard-owned, typed by Fran: refused.
+fran> vault
+fran< The vault is locked.
+fran> go vault
+fran< The vault is locked.
+fran> look
+fran< first room
+fran< A plain room with a doorway to the north.
+fran< You see Wizard, a brass lamp, an oak chest and Ada here.
+
+# A container with its own accept refuses what a player puts in it,
+# though put is wizard-owned.
+ada> @create $container named letterbox
+ada< You now have letterbox, object #24, a child of the generic container.
+ada>! @program/raw #24.accept
+ada>! {"signature": "system:accept", "contract": {"messages": ["caller"]},
+ada>!  "rule": {"v": 1, "cases": [], "else": {"result": "refuse", "messages": [
+ada>!    {"scope": "caller", "text": "The letterbox takes only letters."}]}}}
+ada> .
+ada<* Saved accept on the letterbox (#24), version 1.
+ada> drop letterbox
+fran< Ada drops the letterbox.
+ada< You drop the letterbox.
+ada> open letterbox
+fran< Ada opens the letterbox.
+ada< You open the letterbox.
+ada< Inside you see nothing.
+fran> take lamp
+fran< You take the brass lamp.
+ada< Fran takes the brass lamp.
+fran> put lamp in letterbox
+fran< The letterbox takes only letters.
+ada<.
+fran> inventory
+fran< You are carrying a brass lamp.
+
+# A wizard walks into the vault, as a wizard's move skips accept.
+ada> vault
+fran< Ada leaves.
+ada< Vault
+ada< You see nothing here.
+
+# Issue 86: Fran makes the vault her home and leaves from the garden. The
+# trip home asks the vault, which refuses, so she goes to $player_start.
+fran> north
+fran< garden
+fran< A small walled garden, with a gate to the south.
+fran< You see nothing here.
+fran> @set me.home to "#22"
+fran< Set.
+fran> quit
+fran< *** Disconnected ***
+fran<closed
+@login laptop Fran secret
+laptop> look
+laptop< first room
+laptop< A plain room with a doorway to the north.
+laptop< You see Wizard, an oak chest and a letterbox here.
+
+# The wizard changes the lock to admit Fran (#20) alone. Now she can walk
+# in, and the trip home takes her there.
+ada>! @program/raw #22.accept
+ada>! {"signature": "system:accept", "contract": {"messages": ["caller"]},
+ada>!  "rule": {"v": 1, "cases": [{"when": "event.object == #20", "result": "ok"}],
+ada>!    "else": {"result": "refuse", "messages": [
+ada>!    {"scope": "caller", "text": "The vault is locked."}]}}}
+ada> .
+ada<* Saved accept on the Vault (#22), version 2.
+laptop> vault
+ada< Fran arrives.
+laptop< Vault
+laptop< You see Ada here.
+ada> @dig out to #14
+ada< Made the exit out (#25) from the Vault (#22) to the first room (#14).
+laptop> out
+ada< Fran leaves.
+laptop< first room
+laptop< A plain room with a doorway to the north.
+laptop< You see Wizard, an oak chest and a letterbox here.
+laptop> north
+laptop< garden
+laptop< A small walled garden, with a gate to the south.
+laptop< You see nothing here.
+laptop> quit
+laptop< *** Disconnected ***
+laptop<closed
+@login Fran secret
+fran> look
+fran< Vault
+fran< You see Ada here.

@@ -270,7 +270,7 @@ A goroutine is Go's lightweight thread, and a channel is its typed, synchronized
     - the save-time checks reject `RunsAs: player` unless the owner is a wizard, the signature is a command signature, and the `x` bit is clear
 - the save-time checks of §4.5, which the bootstrap loader runs too, including the `Reads` computed from a rule and stored for `@show` and the Programmer, the four save-time warnings of §4.5 (a `"refuse"` branch on a call not marked `may_refuse`, a fall-through to the default refusal, a likely `this.p` typo, and a move with no message for the room), and the rejection of a fallback rule whose resolvable calls reach an NL method (§4.5, "Calls")
 - mechanical `look`, `examine`, `inventory` (on `#7`), `take`, `drop`, `give`, `put`, `go` (through exits), and the container's `open`, `close`, `lock` and `unlock`, with `#6`'s optional `key` property (an object reference with the `r` and `c` bits: whoever carries the key may lock and unlock, and with no key only the container's owner may; §4.5, "Locking", decided Dec 21, 2026), on the bootstrap prototypes, all with `x` clear (§12.1)
-- `accept` (§4.3), which runs before every move into an object other than `#-1`, except a move made by a wizard-owned method or by the engine, unless the method acts as the typing player (§4.3, "Refusing a move"): `#1` refuses everything, `#3` and `#7` accept, and `#6` accepts while open.
+- `accept` (§4.3), which runs before every move into an object other than `#-1`, except a move made by a wizard-owned method or by the engine, unless the method acts as the typing player (§4.3, "Refusing a move"): `#1` refuses everything, `#3` and `#7` accept, and `#6` accepts while open. **Changed Dec 29, 2026 (nl-moo issue 85):** a wizard-owned method at the root of a command typed by a player who is not a wizard asks `accept` too, so the shipped `go`, `take`, `drop`, `give`, `put` and `remove` respect locks; a wizard who types a command, and a method acting as a typing player who is a wizard, skip it.
 
 Exits carry `oleave_msg` and `oarrive_msg` (§4.5, worked example), because whoever causes a change narrates it and the engine narrates no moves (§10). A rule whose evaluation errs, or whose effects document is rejected, fizzles (§4.5, "Runtime errors"; §7.4): the typing player sees the `fizzle_msg` of the object whose method they invoked, a template defined on `#1`, and the object's owner gets a `diagnostic` event, a recipient-scoped event written in its own transaction because the failed invocation commits nothing, naming the object, method, verdict and `executions` row (§7.4, "Diagnostics", decided Dec 21, 2026). Each rule produces an effects document that passes through the same validator as everything else, as §7.4 insists ("one enforcement path, not two").
 
@@ -324,7 +324,7 @@ For `RunsAs: player`:
 
 Also (Dec 21, 2026 review):
 
-- a wizard-owned `put` that skips `accept` while a player's own method is asked
+- a wizard-owned `put` that skips `accept` while a player's own method is asked (changed Dec 29, 2026, nl-moo issue 85: a wizard-owned method skips `accept` when code calls it or a wizard types it, and is asked when a player who is not a wizard types it)
 - `inventory`
 - a rule's computed `Reads` and each save-time warning
 - a fallback rule whose call reaches an NL method rejected at save time
@@ -357,7 +357,7 @@ Also (Dec 21, 2026 review):
 - `say`, `emote` and `whisper` as mechanical methods on `#7` (§12.1), where the `say` and `emote` rules mark their messages as speech with `kind` and `words`, the speaker being the player whose `#7` method wrote them, and each speech message is logged as a `said` or `emoted` event whose payload holds the speaker, kind and words (§7.3, "Speech")
 - the built-ins without `@` (§9.3, "Built-ins without `@`", decided Dec 21, 2026): `page`, which finds a player by name or alias anywhere and sends recipient-scoped lines to both players or says the player is not connected, `who`, which lists connected players with connected and idle times, `quit`, and `help`, whose text is compiled into the binary with `go:embed`, with only `connect`, `create`, `quit` and `help` accepted at the login prompt
 - one session per player (§9.2, "One session per player", decided Dec 21, 2026), where a second login replaces the first, which reads "Connected from elsewhere." and is closed, with no notice to anyone else and the event subscription moved to the new session
-- the engine notices "Fran has connected." and "Fran has disconnected." in the player's room, and on disconnect the engine's move that sends the player home, which fires hooks with `caller` `#-1` (§10, item 4; §4.3)
+- the engine notices "Fran has connected." and "Fran has disconnected." in the player's room, and on disconnect the engine's move that sends the player home, which fires hooks with `caller` `#-1` (§10, item 4; §4.3); the trip home asks the home's `accept`, with `caller` `#-1`, and goes to `$player_start` when it refuses or fails (added Dec 29, 2026, nl-moo issue 86)
 - the built-in `@option width=` and `@option colour=` with line wrapping (session settings, which `@set` no longer handles, decided Dec 19, 2026)
 - the preposition group `named` added to LambdaMOO's fifteen (§9.1, step 3)
 - `internal/bus` with bounded per-session queues and the room and recipient scoping of §10, "Event scope".
@@ -476,7 +476,7 @@ The `b` keeps the later milestone numbers unchanged. M6b needs only M6 and nothi
     - `@show <obj>` shows the object's name and number, parent, owner, location, flags and the names of the properties and methods defined on it, with no values
 - `@recycle <obj>` (§9.3, "Recycling an object", decided Dec 21, 2026), a built-in for the object's owner or a wizard, wizard-only on a frozen object, that refuses any object with the `Player` flag, and otherwise, in a new `World.Recycle` mutator:
     - gives each child the recycled object's parent (or `#-1`) under `@chparent`'s property rules without its permission checks
-    - sends players inside home (or to `$player_start` when their home is the recycled object or not valid)
+    - sends players inside home (or to `$player_start` when their home is the recycled object, not valid, or refuses them through its `accept`, the last added Dec 29, 2026 for nl-moo issue 86)
     - moves everything else inside to `#-1`
     - moves the object itself to `#-1` with `on_exit` and `on_enter` fired with `caller` `#-1`
     - sets `recycled`

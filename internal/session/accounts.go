@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/fpl9000/nl-moo/internal/bootstrap"
+	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
 
@@ -78,26 +79,41 @@ func NewPlayer(w *world.World, name, pwHash string, quota int) (world.ObjID, err
 	return id, nil
 }
 
-// homeOf returns where a disconnecting player is sent (§10, item 4): the
-// player's home property when it names a live object that may hold
-// players, and otherwise $player_start, or Nothing if that is gone too.
-func homeOf(w *world.World, player world.ObjID) world.ObjID {
+// homeOf returns where the engine sends a player it moves on its own: a
+// disconnecting player (§10, item 4), or one inside an object being
+// recycled (§9.3, "@recycle"). That is the player's home property when it
+// names a live object that may hold players, other than avoid (the object
+// being recycled, or Nothing), and the home's accept method admits the
+// player (§4.3, "Refusing a move"; nl-moo issue 86). A player already at
+// home, in from, stays there without asking, since nothing moves. Otherwise it is
+// $player_start, which is never asked, so that the trip always ends
+// somewhere, or Nothing if that is gone too. Without the check, a player
+// could set their home to a locked room and get in by reconnecting.
+//
+// acc runs the accept method; the caller returns it in engine.Change so
+// that the run is logged. A nil acc asks nothing.
+func homeOf(w *world.World, player, from, avoid world.ObjID, acc *mech.Acceptor) world.ObjID {
 	canHold := func(id world.ObjID) bool {
 		o, ok := w.Object(id)
 		return ok && o.Flags&(world.FlagRoom|world.FlagVehicle) != 0
 	}
+	start := world.Nothing
+	if id, err := bootstrap.SystemName(w, "player_start"); err == nil && canHold(id) {
+		start = id
+	}
 	if p, _, err := w.LookupProp(player, "home"); err == nil {
 		var s string
 		if json.Unmarshal(p.Value, &s) == nil {
-			if id, err := world.ParseObjID(s); err == nil && canHold(id) {
+			id, err := world.ParseObjID(s)
+			if err == nil && id != avoid && canHold(id) && (id == start || id == from || acc == nil || acc.Admits(w, player, id)) {
 				return id
 			}
 		}
 	}
-	if id, err := bootstrap.SystemName(w, "player_start"); err == nil && canHold(id) {
-		return id
+	if start == avoid {
+		return world.Nothing
 	}
-	return world.Nothing
+	return start
 }
 
 // nameOf is an object's name, or its number when it has none.

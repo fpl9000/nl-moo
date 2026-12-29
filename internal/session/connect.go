@@ -238,7 +238,8 @@ func (s *Server) logout(sess *Session) {
 		if from != world.Nothing {
 			events = append(events, noticeEvent(EventDisconnected, w, player, from, "{this} has disconnected."))
 		}
-		if home := homeOf(w, player); home != world.Nothing && home != from {
+		acc := s.opt.Engine.NewAcceptor(w)
+		if home := homeOf(w, player, from, world.Nothing, acc); home != world.Nothing && home != from {
 			if err := w.Move(player, home); err != nil {
 				return engine.Change{}, err
 			}
@@ -250,7 +251,7 @@ func (s *Server) logout(sess *Session) {
 		if err := touchLastSeen(w, player, now); err != nil {
 			return engine.Change{}, err
 		}
-		return engine.Change{Events: events, SavedBy: player}, nil
+		return engine.Change{Events: events, SavedBy: player, Accept: acc}, nil
 	})
 	if err != nil {
 		s.log.Printf("session %s: recording the disconnection of %v: %v", sess.remote, player, err)

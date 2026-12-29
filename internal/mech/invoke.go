@@ -511,7 +511,7 @@ func (t *tree) execute(state *world.World, ref methodRef, b *binding, acting boo
 	e := &env{w: state.Fork(), who: principal, acting: acting, b: b, ph: map[string]world.ObjID{}, draws: draws, m: &t.m}
 	sess, bad := contract.NewSession(contract.Input{
 		State: state, Contract: c, Bindings: b.contractBindings(), Principal: principal,
-		ActingAsPlayer: acting, Accept: t.acceptFunc(idx),
+		ActingAsPlayer: acting, TypedRoot: parent < 0 && t.req.Typed, Accept: t.acceptFunc(idx),
 	})
 	if bad != nil {
 		return fail(bad.Verdict, "%s", bad.Detail)

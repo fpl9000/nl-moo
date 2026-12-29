@@ -93,15 +93,21 @@ type Input struct {
 	// RunsAs: player. A failed permission check is then a refusal rather
 	// than a rejection. It must agree with Contract.RunsAs.
 	ActingAsPlayer bool
+	// TypedRoot is true when the execution is the root method of a command
+	// a player typed, so that Bindings.Caller is the typing player. It
+	// decides whether a wizard-owned method's moves ask the destination's
+	// accept method (§4.3, "Refusing a move"): the wizard's skip holds
+	// only when the typing player is a wizard too.
+	TypedRoot bool
 	// Quotas supplies players' object quotas for the quota check of a
 	// create (§7.3, check 3). nil means State, whose accounts hold the
 	// players table (§5); a test may supply a FixedQuota instead.
 	Quotas QuotaSource
 	// Accept, if set, runs the destination's accept method before a move
 	// into anything but #-1 (§4.3, "Refusing a move"), except when the
-	// principal is a wizard and the method does not act as the typing
-	// player. nil skips the check, as M2 did; the evaluator (internal/mech)
-	// always sets it.
+	// principal is a wizard and, for the root of a typed command, the
+	// typing player is a wizard too (see skipsAccept). nil skips the
+	// check, as M2 did; the evaluator (internal/mech) always sets it.
 	Accept AcceptFunc
 }
 
@@ -642,10 +648,10 @@ func (v *validation) move(what string, res *ResolvedEffect) error {
 	if err := v.scratch.CheckMove(v.principal, x); err != nil {
 		return v.denied(what, err, fmt.Sprintf("You may not move %s.", v.the(x)))
 	}
-	// The destination may refuse the move (§4.3, "Refusing a move"). A
-	// wizard-owned method skips the check, unless it acts as the typing
-	// player, and so does a move into #-1.
-	if v.in.Accept != nil && d != world.Nothing && (v.in.ActingAsPlayer || !v.scratch.IsWizard(v.principal)) {
+	// The destination may refuse the move (§4.3, "Refusing a move"),
+	// unless the move is into #-1 or skipsAccept says the mover is a
+	// wizard.
+	if v.in.Accept != nil && d != world.Nothing && !v.skipsAccept() {
 		ref, err := v.in.Accept(v.scratch, x, d, v.in.Bindings.Caller, v.in.Bindings.This)
 		if err != nil {
 			return reject(RejectedPerms, "%s: the accept method of %v failed: %v", what, d, err)
@@ -659,6 +665,26 @@ func (v *validation) move(what string, res *ResolvedEffect) error {
 		return reject(RejectedInvariant, "%s: %v", what, err)
 	}
 	return nil
+}
+
+// skipsAccept reports whether this execution's moves skip the destination's
+// accept method (§4.3, "Refusing a move"; nl-moo issue 85). As in
+// LambdaMOO, a wizard's move skips it, so the identity the move is checked
+// against must be a wizard: the method's owner, or the typing player for a
+// method that acts as that player. The root method of a typed command also
+// needs the typing player to be a wizard, because the shipped commands that
+// move things (go, take, drop, give, put, remove) are wizard-owned and run
+// for every player; were the owner enough, no lock could ever refuse an
+// ordinary walk through an exit. A wizard-owned callee or hook keeps the
+// skip, as the engine's own moves do.
+func (v *validation) skipsAccept() bool {
+	if !v.scratch.IsWizard(v.principal) {
+		return false
+	}
+	if v.in.TypedRoot && !v.in.ActingAsPlayer {
+		return v.scratch.IsWizard(world.PlayerID(v.in.Bindings.Caller))
+	}
+	return true
 }
 
 // create checks and applies a create (§7.3, "Creating objects").

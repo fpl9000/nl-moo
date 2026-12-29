@@ -55,6 +55,17 @@ func NewAcceptor(w *world.World, rand func() float64) *Acceptor {
 // Func is the contract.AcceptFunc to put in the validator's Input.
 func (a *Acceptor) Func() contract.AcceptFunc { return a.t.acceptFunc(0) }
 
+// Admits asks dest's accept method whether obj may move into it, for a move
+// the engine makes on its own, such as the trip home of a disconnected
+// player (§4.3, "Refusing a move"; nl-moo issue 86), so that caller and by
+// are both #-1 and any message accept sends is dropped. It is false when
+// accept refuses the move or fails: a move that cannot be checked must not
+// happen. The run is recorded for Executions and, when it failed, Failure.
+func (a *Acceptor) Admits(state *world.World, obj, dest world.ObjID) bool {
+	ref, err := a.t.acceptFunc(0)(state, obj, dest, world.Nothing, world.Nothing)
+	return ref == nil && err == nil
+}
+
 // Segments returns the messages of the accept methods that allowed a move,
 // in order, to deliver after the NL execution's own effects and messages,
 // as the evaluator delivers them after the run that made the move.

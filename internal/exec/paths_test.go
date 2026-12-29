@@ -455,6 +455,29 @@ func TestAcceptRefuses(t *testing.T) {
 	}
 }
 
+// TestAcceptTypedWizardMethod: the same move by a wizard-owned NL method
+// still asks the chest, because Fran, who is not a wizard, typed the
+// command (§4.3, "Refusing a move"; nl-moo issue 85).
+func TestAcceptTypedWizardMethod(t *testing.T) {
+	var chest world.ObjID
+	f := newFx(t, func(f *fx, w *world.World) {
+		c, err := w.Create(6, f.fran, "oak box", 0)
+		must(t, err)
+		must(t, w.Move(c, f.start))
+		chest = c
+		m, _, _ := w.LookupMethod(f.lamp, "rub")
+		m.Owner = 2 // the bootstrap wizard
+		m.Contract = world.JSONValue(fmt.Sprintf(`{"moves": [{"object": "%v", "to": ["%v"]}], "messages": ["caller"]}`, f.genie, c))
+		must(t, w.SetMethod(f.lamp, m))
+	})
+	f.interp.Then(testkit.Reply{Text: fmt.Sprintf(`{"effects": [{"op": "move", "obj": "%v", "to": "%v"}], "messages": [{"scope": "caller", "text": "The genie dives into the box."}], "result": "ok", "reason": null}`, f.genie, chest)})
+	res := f.rub()
+	if res.Outcome != exec.Refused {
+		t.Fatalf("outcome %v (%s)", res.Outcome, res.Detail)
+	}
+	contains(t, "Fran", f.heard(f.fran), "The oak box is closed.")
+}
+
 // TestRandomDraws: a method whose contract sets random gets the server's
 // draws in its prompt and its inputs (§7.6).
 func TestRandomDraws(t *testing.T) {
