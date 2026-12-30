@@ -123,6 +123,17 @@ type Request struct {
 	Typed bool
 	// Actor is each event's actor, usually the typing player.
 	Actor world.ObjID
+	// Snapshot is the published state the parser matched the command
+	// against (engine.InvokeResult.Snapshot from engine.Dispatch). The
+	// first inference is built from it, and its read set records stamps
+	// from it, so a commit that lands between the match and the start of
+	// the run shows up as stale at commit time (design §6, step 1, and
+	// §9.1, "When names are matched"), rather than being folded into the
+	// starting state where nothing would notice it (issue #95). nil takes
+	// the latest published snapshot when the run starts, for callers that
+	// matched nothing. A re-execution after a stale first run always takes
+	// a fresh snapshot.
+	Snapshot *engine.Snapshot
 }
 
 // Outcome is how an invocation ended.
@@ -201,9 +212,14 @@ type run struct {
 	draws     []float64
 }
 
-// start finds the method and runs it.
+// start finds the method and runs it. The first attempt runs against the
+// snapshot of the match, when the request carries one (see
+// Request.Snapshot), and later attempts against a fresh one.
 func (r *run) start(ctx context.Context) error {
-	snap := r.o.Engine.Snapshot()
+	snap := r.req.Snapshot
+	if snap == nil {
+		snap = r.o.Engine.Snapshot()
+	}
 	w := snap.World
 	m, def, err := lookupMethod(w, r.req)
 	if err != nil {
@@ -212,7 +228,8 @@ func (r *run) start(ctx context.Context) error {
 	r.m, r.def = m, def
 	if k, kerr := m.Kind(); kerr != nil || k != world.NaturalLanguage {
 		// Not an NL method after all (it changed since the parser saw
-		// it): run it as the engine runs any method.
+		// it, which can happen only when the request carries no snapshot
+		// of the match): run it as the engine runs any method.
 		ir, err := r.o.Engine.Invoke(ctx, r.invokeRequest(false))
 		if err != nil {
 			return err
