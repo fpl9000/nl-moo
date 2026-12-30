@@ -43,11 +43,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
+	"unicode"
 
 	"github.com/fpl9000/nl-moo/internal/contract"
 	"github.com/fpl9000/nl-moo/internal/engine"
 	"github.com/fpl9000/nl-moo/internal/mech"
+	"github.com/fpl9000/nl-moo/internal/parser"
 	"github.com/fpl9000/nl-moo/internal/store"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
@@ -210,6 +213,13 @@ type run struct {
 	principal world.PlayerID
 	acting    bool
 	draws     []float64
+
+	// reached are the objects of a typed command that were in the
+	// player's reach in the snapshot the run started from (see
+	// matchedInReach), and reachedIn is that snapshot's world, for their
+	// names. Each commit checks they are still in reach (recheck).
+	reached   []world.ObjID
+	reachedIn *world.World
 }
 
 // start finds the method and runs it. The first attempt runs against the
@@ -226,6 +236,7 @@ func (r *run) start(ctx context.Context) error {
 		return r.fizzle(ctx, string(contract.RejectedPerms), err.Error(), "")
 	}
 	r.m, r.def = m, def
+	r.reached, r.reachedIn = r.matchedInReach(w), w
 	if k, kerr := m.Kind(); kerr != nil || k != world.NaturalLanguage {
 		// Not an NL method after all (it changed since the parser saw
 		// it, which can happen only when the request carries no snapshot
@@ -271,6 +282,70 @@ func (r *run) start(ctx context.Context) error {
 		}
 		snap = r.o.Engine.Snapshot()
 	}
+}
+
+// matchedInReach returns the objects of a typed command that the match
+// found in the player's reach: the object the method was found through,
+// the direct object and the indirect object, each once, in that order,
+// when it is in the player's reach in w, the world the match saw. An
+// object a command named by number or $name from out of reach (§9.1, step
+// 4) is left out, since it was never in reach. A command nobody typed has
+// no match, and nothing is returned.
+func (r *run) matchedInReach(w *world.World) []world.ObjID {
+	if !r.req.Typed {
+		return nil
+	}
+	var out []world.ObjID
+	for _, id := range []world.ObjID{r.req.This, r.req.Dobj, r.req.Iobj} {
+		if id == world.Nothing || id == 0 || slices.Contains(out, id) {
+			continue
+		}
+		if parser.InReach(w, r.req.Caller, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// recheck is the check of §9.1, "When names are matched", that runs on the
+// writer goroutine when an execution commits (engine.EffectsRequest.Recheck):
+// every object the match found in the player's reach must still be there.
+// If one is not, as when Michelle took the lamp while Fran's rub was being
+// interpreted, nothing commits and the player reads a refusal naming it.
+// The read set cannot be relied on for this, because a method's Reads need
+// not cover where the objects of the command are. It returns nil when there
+// is nothing to check.
+func (r *run) recheck() func(w *world.World) *contract.Outcome {
+	if len(r.reached) == 0 {
+		return nil
+	}
+	caller := r.req.Caller
+	return func(w *world.World) *contract.Outcome {
+		for _, id := range r.reached {
+			if parser.InReach(w, caller, id) {
+				continue
+			}
+			// Named as the player saw it when the command matched, since
+			// the object may since have been renamed or recycled.
+			name := mech.RenderThe(r.reachedIn, id)
+			if name == "" {
+				name = "that"
+			}
+			return &contract.Outcome{Verdict: contract.Refused,
+				Detail:  fmt.Sprintf("%v left the reach of %v between the match and the commit (§9.1)", id, caller),
+				Refusal: upperFirst(name) + " is no longer within your reach."}
+		}
+		return nil
+	}
+}
+
+// upperFirst capitalizes the first letter of s, for a name that begins a
+// sentence.
+func upperFirst(s string) string {
+	for i, c := range s {
+		return string(unicode.ToUpper(c)) + s[i+len(string(c)):]
+	}
+	return s
 }
 
 // lookupMethod finds the method a request names: on Definer when the
@@ -404,7 +479,7 @@ func (r *run) attempt(ctx context.Context, snap *engine.Snapshot, attempt int) (
 	// Steps 2 to 6.
 	er, err := r.o.Engine.CommitEffects(ctx, engine.EffectsRequest{
 		Input: contract.Input{Contract: r.c, Doc: doc, Bindings: bd, Principal: r.principal, ActingAsPlayer: r.acting, TypedRoot: r.req.Typed},
-		Reads: reads, Actor: r.req.Actor, RunAccept: true,
+		Reads: reads, Actor: r.req.Actor, RunAccept: true, Recheck: r.recheck(),
 	})
 	if err != nil {
 		return true, err

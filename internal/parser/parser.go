@@ -603,6 +603,15 @@ func commandNames(w *world.World, player world.ObjID) *nameSet {
 	return s
 }
 
+// InReach reports whether id is in the player's reach as the parser
+// defines it (reachSet): the player, the player's location, the player's
+// inventory, or the location's contents. The orchestrator uses it to check
+// again, when an NL execution commits, that what the match found in reach
+// is still there (§9.1, "When names are matched").
+func InReach(w *world.World, player, id world.ObjID) bool {
+	return reachSet(w, player)[id]
+}
+
 // reachSet is the player, the player's location, the player's inventory
 // and the location's contents.
 func reachSet(w *world.World, player world.ObjID) map[world.ObjID]bool {
