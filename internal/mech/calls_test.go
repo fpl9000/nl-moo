@@ -297,6 +297,52 @@ func TestAcceptTypedCommand(t *testing.T) {
 	}
 }
 
+// lockRule is the worked example of a locked room in design §4.3: it
+// admits the players on its admitted list, and things that someone already
+// inside puts down, and refuses everything else.
+const lockRule = `{"v": 1, "cases": [
+  {"when": "!has_flag(event.object, 'player') && valid(event.from) && event.from.location == this", "result": "ok"},
+  {"when": "event.object in this.admitted", "result": "ok"}],
+ "else": {"result": "refuse", "messages": [{"scope": "caller", "text": "The vault is locked."}]}}`
+
+// TestLockExample runs design §4.3's locked room: a player not on the list
+// is refused at the exit, a listed player walks in and can drop things
+// there, a thing cannot be put in from outside, and a wizard walks in
+// regardless (§4.3, "A typed command asks").
+func TestLockExample(t *testing.T) {
+	f := newFx(t)
+	f.set(t, f.hall, "admitted", `["`+f.michelle.String()+`"]`)
+	f.method(t, f.hall, f.wiz, "accept", "system:accept", 0, `{"messages": ["caller"]}`, lockRule)
+	walk := func(p world.ObjID) *mech.Result { return f.do(t, p, cmd{this: f.north, verb: "go"}) }
+
+	// Fran is not on the list.
+	expect(t, walk(f.fran), mech.Refused, r(f.fran)+": The vault is locked.")
+	if f.loc(t, f.fran) != f.room {
+		t.Fatal("Fran got in")
+	}
+	// Fran's own method cannot put her lamp in from outside either.
+	f.method(t, f.lamp, f.fran, "stash", "this none none", 0,
+		`{"moves": [{"object": "this", "to": ["args.into"]}], "messages": ["caller"]}`,
+		`{"v": 1, "cases": [], "else": {"result": "ok", "effects": [{"op": "move", "obj": "this", "to": "args.into"}],
+		  "messages": [{"scope": "caller", "text": "Stashed."}]}}`)
+	expect(t, f.do(t, f.fran, cmd{this: f.lamp, verb: "stash", args: map[string]string{"into": f.hall.String()}, notTyped: true}),
+		mech.Refused, r(f.fran)+": The vault is locked.")
+
+	// Michelle is on the list, and can put down what she carries inside.
+	if res := walk(f.michelle); res.Status != mech.Done || f.loc(t, f.michelle) != f.hall {
+		t.Fatalf("Michelle's walk: %v, she is in %v", res.Status, f.loc(t, f.michelle))
+	}
+	must(t, f.w.Move(f.lamp, f.michelle))
+	if res := f.do(t, f.michelle, cmd{this: f.lamp, verb: "drop"}); res.Status != mech.Done || f.loc(t, f.lamp) != f.hall {
+		t.Fatalf("Michelle's drop: %v, the lamp is in %v", res.Status, f.loc(t, f.lamp))
+	}
+
+	// A wizard walks in, though not on the list.
+	if res := walk(f.wiz); res.Status != mech.Done || f.loc(t, f.wiz) != f.hall {
+		t.Fatalf("the wizard's walk: %v", res.Status)
+	}
+}
+
 // paint is a wizard-owned command on #7 that acts as the typing player
 // (§4.4): it sets a property named in args on dobj, and can make a thing.
 const paintContract = `{"runs_as": "player", "writes": [{"prop": "dobj.*", "type": "any"}],
