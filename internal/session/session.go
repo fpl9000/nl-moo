@@ -424,7 +424,7 @@ func (s *Session) startNL(req exec.Request) {
 
 // beat is the immediate deterministic line a player reads when their
 // command starts an inference, such as "You rub the brass lamp..." (§9.2,
-// "Latency needs narrating"; §16, step 1). It is built from the command's
+// "Latency needs narrating"; §16, step 2). It is built from the command's
 // own words and the objects it matched, with no inference: the verb as
 // typed, then the direct object, then the preposition and the indirect
 // object, each object named as {the(...)} names it.
