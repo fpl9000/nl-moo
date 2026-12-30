@@ -707,7 +707,7 @@ The optional case of §8.7, in which a calling NL conversation writes its NL cal
     - a 10-minute expiry
     - commit as a new invocation with the confirming player's authority after revalidation
 - save-time lint memoized by (body, contract) hash (§12.2)
-- the Programmer `#9` as frozen wizard-owned data
+- the Programmer `#9` as frozen wizard-owned data, whose prompt covers `accept` (§4.3, "Refusing a move"), including the worked example of a locked room, so that a lock it writes tests `event.object` rather than `caller` and admits things that someone inside puts down (added Dec 29, 2026, at Fran's ask)
 - `@program` as a built-in that starts the conversation of §11.1 and hands it to `#9`'s methods, including `mechanize` suggestions and compiling a body into a rule (§4.3, "Compiling a body into a rule"): one inference charged to the builder budget that yields a faithful replacement or an approximate fallback, shown in `@show` form, comparable with the body through `try` (§11.3), saved with `RuleFrom` (R2), and, when a body with a compiled fallback is later edited, an offer to recompile, keep or drop it, or a reminder for a hand-written fallback
 - the two programmer checks of §9.3, "Who may program" (decided Dec 20, 2026): `@program` refuses a player with neither the `Programmer` nor the `Wizard` flag with "Only programmers may do that." before any inference, and confirming a proposal that holds a `save_method` reads the same flags at revalidation and, without either, ends in a refusal ("Not saved: only programmers may save methods.").
 
