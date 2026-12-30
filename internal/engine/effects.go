@@ -92,6 +92,14 @@ type EffectsRequest struct {
 	// and EffectsResult.Accept reports what the accept methods did. The
 	// orchestrator sets it for every NL document (M9).
 	RunAccept bool
+	// Recheck, when set, runs on the writer goroutine against the current
+	// world before the stamps are checked or the document validated again.
+	// A non-nil outcome, whose verdict must be contract.Refused, ends the
+	// request with StatusRefused and that outcome, and nothing is
+	// committed. The orchestrator uses it to check that the objects a typed
+	// command matched in the player's reach are still there (§9.1, "When
+	// names are matched"), which the read set need not cover.
+	Recheck func(w *world.World) *contract.Outcome
 }
 
 // EffectsResult is what CommitEffects decided.
@@ -141,8 +149,8 @@ func statusOf(v contract.Verdict) Status {
 //  1. It validates the document against that snapshot, on the calling
 //     goroutine. A rejection or refusal there ends it, with no work for
 //     the writer.
-//  2. On the writer goroutine, it checks the read set's stamps against the
-//     current world (step 5).
+//  2. On the writer goroutine, it runs req.Recheck, when set, and then
+//     checks the read set's stamps against the current world (step 5).
 //  3. It validates the document again, against the current world.
 //  4. If the read set is fresh and the document still passes, or the read
 //     set is stale but nothing material changed (see material), it
@@ -173,6 +181,11 @@ func (e *Engine) CommitEffects(ctx context.Context, req EffectsRequest) (*Effect
 
 	v, err := e.submit(ctx, func() any {
 		cur := e.cur.Load()
+		if req.Recheck != nil {
+			if out := req.Recheck(cur.World); out != nil {
+				return effectsOutcome{res: &EffectsResult{Status: StatusRefused, Outcome: out, Snapshot: cur}}
+			}
+		}
 		r := &EffectsResult{Stale: cur.Stale(req.Reads), Snapshot: cur}
 		in := req.Input
 		in.State = cur.World

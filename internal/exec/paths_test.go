@@ -587,3 +587,67 @@ func TestNoMatchSnapshot(t *testing.T) {
 		t.Errorf("the prompt is not the world at the start of the run:\n%s", first)
 	}
 }
+
+// TestReachRecheckRefuses: Michelle takes the lamp from Fran while his
+// "rub lamp" is being interpreted. The lamp method's Reads do not include
+// where the lamp is, so the read set does not notice, but the check of
+// §9.1 ("When names are matched") does: nothing commits, there is no second
+// inference, and Fran reads that the lamp is out of his reach.
+func TestReachRecheckRefuses(t *testing.T) {
+	f := newFx(t, nil)
+	f.hold(f.genieDoc(), func(w *world.World) error { return w.Move(f.lamp, f.michelle) })
+	res := f.rub()
+	if res.Outcome != exec.Refused || len(res.Runs) != 1 || len(f.interp.Calls()) != 1 {
+		t.Fatalf("outcome %v with %d runs and %d inferences (%s)", res.Outcome, len(res.Runs), len(f.interp.Calls()), res.Detail)
+	}
+	if v := f.row(res.Runs[0].ID).Verdict; v != "refused" {
+		t.Errorf("verdict %s", v)
+	}
+	f.unchanged()
+	contains(t, "Fran", f.heard(f.fran), "The brass lamp is no longer within your reach.")
+}
+
+// TestReachRecheckBeforeRun: the lamp leaves Fran's reach between the match
+// and the start of the run (issue #95's window). The inference still runs on
+// the world the match saw, and the commit is refused by the same check.
+func TestReachRecheckBeforeRun(t *testing.T) {
+	f := newFx(t, nil)
+	req := f.matchThenCommit(func(w *world.World) error { return w.Move(f.lamp, f.michelle) })
+	f.interp.Then(testkit.Reply{Text: f.genieDoc()})
+	res, err := f.o.Run(context.Background(), req)
+	must(t, err)
+	if res.Outcome != exec.Refused {
+		t.Fatalf("outcome %v (%s)", res.Outcome, res.Detail)
+	}
+	f.unchanged()
+	contains(t, "Fran", f.heard(f.fran), "The brass lamp is no longer within your reach.")
+}
+
+// TestReachRecheckStillInReach: Fran puts the lamp down while the inference
+// runs. It is still in his reach, in the room, so the check passes and the
+// genie appears.
+func TestReachRecheckStillInReach(t *testing.T) {
+	f := newFx(t, nil)
+	f.hold(f.genieDoc(), func(w *world.World) error { return w.Move(f.lamp, f.start) })
+	res := f.rub()
+	if res.Outcome != exec.Committed {
+		t.Fatalf("outcome %v (%s)", res.Outcome, res.Detail)
+	}
+	if g, _ := f.world().Object(f.genie); g.Location != f.start {
+		t.Errorf("the genie is in %v", g.Location)
+	}
+}
+
+// TestReachRecheckUntyped: a run nobody typed has no match, so nothing is
+// rechecked and the genie appears although the lamp changed hands.
+func TestReachRecheckUntyped(t *testing.T) {
+	f := newFx(t, nil)
+	f.hold(f.genieDoc(), func(w *world.World) error { return w.Move(f.lamp, f.michelle) })
+	args := map[string]json.RawMessage{}
+	res, err := f.o.Run(context.Background(), exec.Request{This: f.lamp, Method: "rub", Caller: f.fran,
+		Dobj: f.lamp, Iobj: world.Nothing, Args: args, Actor: f.fran})
+	must(t, err)
+	if res.Outcome != exec.Committed {
+		t.Fatalf("outcome %v (%s)", res.Outcome, res.Detail)
+	}
+}
