@@ -14,6 +14,7 @@ package exec_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/fpl9000/nl-moo/internal/engine"
 	"github.com/fpl9000/nl-moo/internal/exec"
+	"github.com/fpl9000/nl-moo/internal/mech"
 	"github.com/fpl9000/nl-moo/internal/testkit"
 	"github.com/fpl9000/nl-moo/internal/world"
 )
@@ -496,5 +498,92 @@ func TestRandomDraws(t *testing.T) {
 	}
 	if in := string(f.row(res.Runs[0].ID).Inputs); !strings.Contains(in, `"draws":[0.25,`) {
 		t.Errorf("inputs %s", in)
+	}
+}
+
+// matchThenCommit matches "rub lamp" the way a session does, through
+// engine.Dispatch on the writer goroutine, and returns the request the
+// session would hand to the orchestrator, carrying the snapshot the match
+// saw. Before returning it runs change as a separate commit, as another
+// player's command might between the match and the moment the
+// orchestrator's goroutine starts (issue #95).
+func (f *fx) matchThenCommit(change func(w *world.World) error) exec.Request {
+	f.t.Helper()
+	args := map[string]json.RawMessage{"verb": json.RawMessage(`"rub"`), "argstr": json.RawMessage(`"lamp"`),
+		"dobjstr": json.RawMessage(`"lamp"`), "prepstr": json.RawMessage(`""`), "iobjstr": json.RawMessage(`""`)}
+	res, err := f.eng.Dispatch(context.Background(), func(w *world.World) *engine.InvokeRequest {
+		return &engine.InvokeRequest{This: f.lamp, Method: "rub", Caller: f.fran, Dobj: f.lamp, Iobj: world.Nothing,
+			Args: args, Typed: true, Actor: f.fran}
+	})
+	must(f.t, err)
+	if res == nil || res.Status != mech.NeedsInference {
+		f.t.Fatalf("the match did not reach the NL method: %+v", res)
+	}
+	if _, err := f.eng.Do(context.Background(), func(w *world.World) (engine.Change, error) {
+		return engine.Change{}, change(w)
+	}); err != nil {
+		f.t.Fatal(err)
+	}
+	return exec.Request{This: f.lamp, Method: "rub", Caller: f.fran, Dobj: f.lamp, Iobj: world.Nothing,
+		Args: args, Typed: true, Actor: f.fran, Snapshot: res.Snapshot}
+}
+
+// coldDoc is the answer for a lamp whose genie is gone.
+const coldDoc = `{"effects": [], "messages": [{"scope": "caller", "text": "The lamp merely feels cold."}], "result": "ok", "reason": null}`
+
+// TestStaleBetweenMatchAndRun: someone else empties the lamp after Fran's
+// "rub lamp" matched but before the orchestrator started. The first
+// inference is built from the world the match saw, where the genie is
+// still in the lamp, so its read of this.genie_present goes stale at
+// commit, and the run is executed again on the fresh world, which tells
+// Fran the lamp is cold. Before the fix of issue #95 the orchestrator took
+// its own, later snapshot, so the commit in between was folded into the
+// starting state and the read set could never notice it.
+func TestStaleBetweenMatchAndRun(t *testing.T) {
+	f := newFx(t, nil)
+	req := f.matchThenCommit(func(w *world.World) error {
+		return w.SetProp(f.lamp, "genie_present", world.JSONValue("false"))
+	})
+	f.interp.Then(testkit.Reply{Text: f.genieDoc()})
+	f.interp.Then(testkit.Reply{Text: coldDoc})
+	res, err := f.o.Run(context.Background(), req)
+	must(t, err)
+	if res.Outcome != exec.Committed || len(res.Runs) != 2 {
+		t.Fatalf("outcome %v with %d runs (%s)", res.Outcome, len(res.Runs), res.Detail)
+	}
+	if v0, v1 := f.row(res.Runs[0].ID).Verdict, f.row(res.Runs[1].ID).Verdict; v0 != "stale" || v1 != "committed" {
+		t.Errorf("verdicts %s, %s", v0, v1)
+	}
+	calls := f.interp.Calls()
+	if first := calls[0].Prompt.Text(); !strings.Contains(first, `"this.genie_present": true`) {
+		t.Errorf("the first prompt is not the world the match saw:\n%s", first)
+	}
+	if second := calls[1].Prompt.Text(); !strings.Contains(second, `"this.genie_present": false`) {
+		t.Errorf("the second prompt is not the fresh world:\n%s", second)
+	}
+	// The genie stayed out of sight, and Fran read the cold lamp.
+	if g, _ := f.world().Object(f.genie); g.Location != world.Nothing {
+		t.Errorf("the genie moved to %v", g.Location)
+	}
+	contains(t, "Fran", f.heard(f.fran), "The lamp merely feels cold.")
+}
+
+// TestNoMatchSnapshot: a request without the match's snapshot starts from
+// whatever is published when the run starts, as before issue #95's fix,
+// so the commit in between is simply part of the starting state.
+func TestNoMatchSnapshot(t *testing.T) {
+	f := newFx(t, nil)
+	req := f.matchThenCommit(func(w *world.World) error {
+		return w.SetProp(f.lamp, "genie_present", world.JSONValue("false"))
+	})
+	req.Snapshot = nil
+	f.interp.Then(testkit.Reply{Text: coldDoc})
+	res, err := f.o.Run(context.Background(), req)
+	must(t, err)
+	if res.Outcome != exec.Committed || len(res.Runs) != 1 {
+		t.Fatalf("outcome %v with %d runs (%s)", res.Outcome, len(res.Runs), res.Detail)
+	}
+	if first := f.interp.Calls()[0].Prompt.Text(); !strings.Contains(first, `"this.genie_present": false`) {
+		t.Errorf("the prompt is not the world at the start of the run:\n%s", first)
 	}
 }

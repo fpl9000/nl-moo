@@ -398,8 +398,13 @@ func (s *Session) runLine(line string) {
 			args[k] = b
 		}
 		s.tell(beat(res.Snapshot.World, c))
+		// The run starts from the snapshot the parser matched against, not
+		// whatever is published when its goroutine gets going, so that a
+		// commit in between is caught by the read set's freshness check
+		// (issue #95).
 		s.startNL(exec.Request{This: c.This, Definer: c.Definer, Method: c.Method, Caller: p,
-			Dobj: c.Dobj, Iobj: c.Iobj, Prep: c.Prep, Args: args, Typed: true, Actor: p})
+			Dobj: c.Dobj, Iobj: c.Iobj, Prep: c.Prep, Args: args, Typed: true, Actor: p,
+			Snapshot: res.Snapshot})
 	}
 }
 
