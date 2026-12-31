@@ -130,7 +130,7 @@ Each milestone lists what it builds, which design sections it implements, how it
 **Builds:** `internal/contract`:
 
 - the `EffectContract` type, including `WriteRule`'s `tolerance` and `compare` fields (§7.5, used from M10), `Creates`, and `CallRule`'s `may_refuse` flag (§7.2, §8.6, decided Dec 20, 2026), which replaces the contract-wide `calls_may_fail`, and `Returns`, the `ReturnRule` that declares a method's return value (§7.3, "Return values", decided Dec 20, 2026)
-- the selector language with the grammar of §7.8 (a wizard-only `*` wildcard for objects, and, since Dec 19, 2026, a wizard-only `*` wildcard for property names in `Writes`, as in `dobj.*` and `*.*`, with the `WriteRule` type `any`; fan-out with `[*]` only in `Reads`)
+- the selector language with the grammar of §7.8 (a wizard-only `*` wildcard for objects, and, since Dec 19, 2026, a wizard-only `*` wildcard for property names in `Writes`, with the `WriteRule` type `any`; since Dec 30, 2026 a `WriteRule` names its object and property in two fields, `{"object": "dobj", "prop": "*"}`, rather than as one property selector such as `dobj.*`; fan-out with `[*]` only in `Reads`)
 - the effects document type with strict JSON parsing (unknown fields rejected), covering `set_prop`, `move`, `create` with `#new1`-style placeholders (§7.3, "Creating objects"), `call`, messages with scopes, `exclude` lists and text for one reader (§7.3), and the optional speech fields `kind` (`"say"` or `"emote"`) and `words` on a message, in effects documents and in a rule's `MessageTmpl` (§7.3, "Speech", decided Dec 21, 2026), with the checks that `kind` comes with `words` and `words` never comes alone, and that a speech message's scope resolves to an object that is not a player, and the top-level `value`, allowed only with `"result": "ok"` and required on every `ok` result when the contract declares `Returns`
 - validator steps 1 to 4 of §7.4: parse, contract check, independent permission check, invariant and schema check, where the invariant check rejects a `set_prop` that would add a property that a descendant of its object already defines (§4.2, "Keeping one definition per name", decided Dec 20, 2026), using M1's `DefineProp` check.
 
@@ -308,7 +308,7 @@ Others cover:
 
 For computed names:
 
-- a rule with `prop_expr` rejected at save time without a matching `dobj.*`
+- a rule with `prop_expr` rejected at save time without a matching `WriteRule` whose `object` is `dobj` and whose `prop` is `*`
 - a computed write to an engine field rejected at run time
 - `match()` finding an out-of-reach object by number only in a method acting as the typing player
 - `parse_json` of bad text as an evaluation error

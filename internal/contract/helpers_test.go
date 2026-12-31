@@ -150,8 +150,8 @@ func newWorld(t testing.TB) *world.World {
 
 // lampContract is the brass lamp's contract from §7.1.
 const lampContract = `{
-  "writes":   [ { "prop": "this.genie_present", "type": "boolean" },
-                { "prop": "this.description",   "type": "string" } ],
+  "writes":   [ { "object": "this", "prop": "genie_present", "type": "boolean" },
+                { "object": "this", "prop": "description",   "type": "string" } ],
   "moves":    [ { "object": "#412", "to": ["caller.location"] } ],
   "messages": [ "caller", "caller.location" ],
   "calls":    [],

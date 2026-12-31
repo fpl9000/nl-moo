@@ -496,10 +496,10 @@ func (v *validation) setProp(what string, res *ResolvedEffect) error {
 	covered := false
 	var valueErr error
 	for _, w := range v.c.Writes {
-		if w.Prop.Prop != "*" && w.Prop.Prop != name {
+		if !w.CoversName(name) {
 			continue
 		}
-		if !v.matches(w.Prop.ObjectPart(), x, false) {
+		if !v.matches(w.Object, x, false) {
 			continue
 		}
 		covered = true

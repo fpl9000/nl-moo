@@ -7,12 +7,11 @@
 
 package contract
 
-// This file is the selector language of §7.8: parsing the three kinds of
+// This file is the selector language of §7.8: parsing the two kinds of
 // selector, and the save-time checks that every selector in a method's
 // contract, rule and Reads must pass. The grammar, in the EBNF of §4.5:
 //
 //	object_sel = root { step } | "*" ;
-//	prop_sel   = ( root { step } | "*" ) "." ( name | "*" ) ;
 //	read_sel   = root { step | fanout } ;
 //	root       = "this" | "caller" | "dobj" | "iobj" | "args" | "event"
 //	           | "created" | objid | placeholder | "$" name ;
@@ -23,6 +22,10 @@ package contract
 // tabs from the ends), so two selectors are the same exactly when their
 // texts are equal, which is what lets a rule be checked against a contract
 // by comparing text (§4.5, requirement 3).
+//
+// A contract's WriteRule names a property with an object selector and a
+// separate property name (§7.2), so there is no property selector: until
+// Dec 30, 2026 there was a third kind that joined the two, as in this.lit.
 
 import (
 	"fmt"
@@ -32,16 +35,13 @@ import (
 	"github.com/fpl9000/nl-moo/internal/world"
 )
 
-// Kind is one of the three kinds of selector (§7.8).
+// Kind is one of the two kinds of selector (§7.8).
 type Kind int
 
 const (
 	// ObjectSel names exactly one object: an effect's obj or to, a message
-	// scope, a MoveRule's object, a CallRule's object, ...
+	// scope, a WriteRule's, MoveRule's or CallRule's object, ...
 	ObjectSel Kind = iota + 1
-	// PropertySel names one property of one object. It is used only in a
-	// contract's Writes.
-	PropertySel
 	// ReadSel names data for an NL method's snapshot, and alone may fan out
 	// over a list.
 	ReadSel
@@ -51,8 +51,6 @@ func (k Kind) String() string {
 	switch k {
 	case ObjectSel:
 		return "object selector"
-	case PropertySel:
-		return "property selector"
 	case ReadSel:
 		return "read selector"
 	}
@@ -97,31 +95,17 @@ type Selector struct {
 	Root  Root        // what it starts from
 	ID    world.ObjID // the object, for RootObjID
 	Ref   string      // the placeholder ("#new1") or the $name's name
-	Steps []Step      // the steps after the root; for a property selector,
-	// the steps before the property name
-	Prop string // a property selector's property name, or "*"
+	Steps []Step      // the steps after the root
 }
 
-// ObjectPart returns the object selector that a property selector's object
-// part forms, such as "this.location" for "this.location.gold". It is used
-// to match a write against a WriteRule.
-func (s *Selector) ObjectPart() *Selector {
-	text := s.Text[:len(s.Text)-len(s.Prop)-1]
-	return &Selector{Text: text, Kind: ObjectSel, Root: s.Root, ID: s.ID, Ref: s.Ref, Steps: s.Steps}
-}
-
-// nameSteps counts the name steps of a selector, including a property
-// selector's property name: the "steps, not counting its root" of §7.8's
-// length cap.
+// nameSteps counts the name steps of a selector: the "steps, not counting
+// its root" of §7.8's length cap.
 func (s *Selector) nameSteps() int {
 	n := 0
 	for _, st := range s.Steps {
 		if !st.Fanout {
 			n++
 		}
-	}
-	if s.Kind == PropertySel {
-		n++
 	}
 	return n
 }
@@ -266,13 +250,9 @@ func Parse(text string, kind Kind) (*Selector, error) {
 		case rest[0] == '.':
 			rest = rest[1:]
 			if rest == "*" {
-				// A property wildcard: only as a property selector's name.
-				if kind != PropertySel {
-					return bad("only a property selector may end in .*")
-				}
-				sel.Steps = append(sel.Steps, Step{Name: "*"})
-				rest = ""
-				continue
+				// The property wildcard belongs in a WriteRule's prop
+				// field, never in a selector (§7.2, §7.8).
+				return bad(`a selector cannot end in .*; in a contract's writes, put the object in "object" and * in "prop"`)
 			}
 			n, tail := scanName(rest)
 			if n == "" {
@@ -311,25 +291,8 @@ func Parse(text string, kind Kind) (*Selector, error) {
 	if sel.Root == RootWildcard && kind == ObjectSel && len(sel.Steps) > 0 {
 		return bad("the wildcard * is a whole object selector and takes no steps")
 	}
-	if kind == PropertySel {
-		if len(sel.Steps) == 0 {
-			return bad("a property selector ends in .name or .*")
-		}
-		last := sel.Steps[len(sel.Steps)-1]
-		sel.Prop = last.Name
-		sel.Steps = sel.Steps[:len(sel.Steps)-1]
-		if sel.Root == RootWildcard && len(sel.Steps) > 0 {
-			return bad("after the wildcard * comes only the property name")
-		}
-	}
-	for _, st := range sel.Steps {
-		if st.Name == "*" {
-			return bad("* may only be the last name of a property selector")
-		}
-	}
 	// args and event are maps, never objects, so they must be followed by
-	// the name of one of their fields (args.target). For a property
-	// selector this applies to its object part: args.target.gold.
+	// the name of one of their fields (args.target).
 	if (sel.Root == RootArgs || sel.Root == RootEvent) && (len(sel.Steps) == 0 || sel.Steps[0].Fanout) {
 		return bad("%s must be followed by a name, as in %s.target", rootWord(sel.Root), rootWord(sel.Root))
 	}
@@ -361,7 +324,7 @@ func rootWord(r Root) string {
 type Place int
 
 const (
-	InContract Place = iota + 1 // a contract's Writes, Moves, Creates, Messages or Calls
+	InContract Place = iota + 1 // a contract's Writes, Moves, Creates, Messages or Calls (their objects)
 	InEffect                    // an effect's obj, to, parent or owner; a message's scope or exclude
 	InReads                     // a method's Reads
 )
@@ -418,9 +381,6 @@ func (s *Selector) checkPlace(place Place, ctx SaveContext) error {
 	if place == InReads && s.Kind != ReadSel || place != InReads && s.Kind == ReadSel {
 		return bad("a read selector belongs only in Reads")
 	}
-	if place != InContract && s.Kind == PropertySel {
-		return bad("a property selector belongs only in a contract's Writes")
-	}
 	switch s.Root {
 	case RootWildcard:
 		if place != InContract {
@@ -436,7 +396,7 @@ func (s *Selector) checkPlace(place Place, ctx SaveContext) error {
 		// created stands for a set of objects, so a path from it names
 		// nothing in particular, and no contract check could match it.
 		if len(s.Steps) > 0 {
-			return bad("created takes no steps; use created alone as an object, or created.name as a property")
+			return bad(`created takes no steps; use created alone, as an object or as a writes entry's "object"`)
 		}
 	case RootPlaceholder:
 		if place != InEffect {
@@ -450,9 +410,6 @@ func (s *Selector) checkPlace(place Place, ctx SaveContext) error {
 		if !ctx.Hook {
 			return bad("event is bound only in hook methods")
 		}
-	}
-	if s.Kind == PropertySel && s.Prop == "*" && !ctx.WizardOwned {
-		return bad("only a wizard-owned method's contract may use the property wildcard *")
 	}
 	if n := s.nameSteps(); n > MaxSteps {
 		return bad("%d steps; a selector has at most %d", n, MaxSteps)

@@ -112,7 +112,7 @@ func TestRejectedByPermissions(t *testing.T) {
 	f := newFx(t, func(f *fx, w *world.World) {
 		m, _, err := w.LookupMethod(f.lamp, "rub")
 		must(t, err)
-		m.Contract = world.JSONValue(`{"writes": [{"prop": "caller.location.description", "type": "string"}], "messages": ["caller"]}`)
+		m.Contract = world.JSONValue(`{"writes": [{"object": "caller.location", "prop": "description", "type": "string"}], "messages": ["caller"]}`)
 		must(t, w.SetMethod(f.lamp, m))
 	})
 	f.interp.Then(testkit.Reply{Text: `{"effects": [{"op": "set_prop", "obj": "caller.location", "prop": "description", "value": "Mine now."}], "messages": [], "result": "ok", "reason": null}`})

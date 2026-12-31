@@ -191,11 +191,11 @@ func doc1(effect string) string { return `{"result": "ok", "effects": [` + effec
 
 // TestRejectionClasses covers each rejection class the plan lists for M2.
 func TestRejectionClasses(t *testing.T) {
-	writeAny := `{"writes": [{"prop": "this.gold", "type": "any"}, {"prop": "this.genie_present", "type": "any"},
-	              {"prop": "this.lit", "type": "any"}, {"prop": "this.note", "type": "any"},
-	              {"prop": "this.proper", "type": "any"}, {"prop": "this.name", "type": "any"},
-	              {"prop": "this.aliases", "type": "any"}, {"prop": "this.home", "type": "any"},
-	              {"prop": "this.secret", "type": "any"}, {"prop": "this.discount", "type": "number", "range": [0, 0.1]}],
+	writeAny := `{"writes": [{"object": "this", "prop": "gold", "type": "any"}, {"object": "this", "prop": "genie_present", "type": "any"},
+	              {"object": "this", "prop": "lit", "type": "any"}, {"object": "this", "prop": "note", "type": "any"},
+	              {"object": "this", "prop": "proper", "type": "any"}, {"object": "this", "prop": "name", "type": "any"},
+	              {"object": "this", "prop": "aliases", "type": "any"}, {"object": "this", "prop": "home", "type": "any"},
+	              {"object": "this", "prop": "secret", "type": "any"}, {"object": "this", "prop": "discount", "type": "number", "range": [0, 0.1]}],
 	             "moves": [{"object": "this", "to": ["this", "#88", "#3000", "#412"]},
 	                       {"object": "caller", "to": ["#412", "#78", "#5"]}]}`
 	runCases(t, []vcase{
@@ -310,8 +310,8 @@ func TestReturnValues(t *testing.T) {
 // TestSystemObjectAndQuota covers R4 and R5: no one but a wizard writes a
 // property of #0, whatever its bits, and no one writes quota.
 func TestSystemObjectAndQuota(t *testing.T) {
-	c := `{"writes": [{"prop": "#0.open", "type": "any"}, {"prop": "#0.fresh", "type": "any"},
-	                  {"prop": "caller.quota", "type": "number"}, {"prop": "*.quota", "type": "any"}]}`
+	c := `{"writes": [{"object": "#0", "prop": "open", "type": "any"}, {"object": "#0", "prop": "fresh", "type": "any"},
+	                  {"object": "caller", "prop": "quota", "type": "number"}, {"object": "*", "prop": "quota", "type": "any"}]}`
 	runCases(t, []vcase{
 		{name: "non-wizard writes #0 despite its w bit", contract: c,
 			doc: doc1(`{"op": "set_prop", "obj": "#0", "prop": "open", "value": "#6"}`), want: RejectedPerms, detail: "system object"},
@@ -319,11 +319,11 @@ func TestSystemObjectAndQuota(t *testing.T) {
 			doc: doc1(`{"op": "set_prop", "obj": "#0", "prop": "fresh", "value": "#6"}`), want: RejectedPerms, detail: "system object"},
 		{name: "wizard writes #0", contract: c, principal: wiz,
 			doc: doc1(`{"op": "set_prop", "obj": "#0", "prop": "open", "value": "#6"}`), want: Accepted},
-		{name: "acting as a non-wizard player, #0 is a refusal", contract: `{"runs_as": "player", "writes": [{"prop": "*.*", "type": "any"}]}`, acting: true,
+		{name: "acting as a non-wizard player, #0 is a refusal", contract: `{"runs_as": "player", "writes": [{"object": "*", "prop": "*", "type": "any"}]}`, acting: true,
 			doc: doc1(`{"op": "set_prop", "obj": "#0", "prop": "open", "value": "#6"}`), want: Refused, detail: "You may not change the open of the system object."},
 		{name: "quota, even for a wizard", contract: c, principal: wiz,
 			doc: doc1(`{"op": "set_prop", "obj": "caller", "prop": "quota", "value": 99}`), want: RejectedContract, detail: "kept by the server"},
-		{name: "location, whatever a wildcard says", contract: `{"writes": [{"prop": "*.*", "type": "any"}]}`, principal: wiz,
+		{name: "location, whatever a wildcard says", contract: `{"writes": [{"object": "*", "prop": "*", "type": "any"}]}`, principal: wiz,
 			doc: doc1(`{"op": "set_prop", "obj": "this", "prop": "location", "value": "#77"}`), want: RejectedContract, detail: "kept by the server"},
 	})
 }
@@ -335,14 +335,14 @@ func TestSystemObjectAndQuota(t *testing.T) {
 func TestOneDefinitionPerName(t *testing.T) {
 	brassB := &Bindings{This: brass, Caller: fran, Dobj: world.Nothing, Iobj: world.Nothing}
 	dentedB := &Bindings{This: dented, Caller: fran, Dobj: world.Nothing, Iobj: world.Nothing}
-	c := `{"writes": [{"prop": "this.lit", "type": "boolean"}]}`
+	c := `{"writes": [{"object": "this", "prop": "lit", "type": "boolean"}]}`
 	runCases(t, []vcase{
 		{name: "adding lit to the brass lamp", contract: c, b: brassB,
 			doc:  doc1(`{"op": "set_prop", "obj": "this", "prop": "lit", "value": true}`),
 			want: RejectedInvariant, detail: "#2077.lit was not added: the cracked lamp (#2081), a descendant of the brass lamp (#2077), already defines lit"},
 		{name: "a sibling's own definition is no conflict", contract: c, b: dentedB,
 			doc: doc1(`{"op": "set_prop", "obj": "this", "prop": "lit", "value": true}`), want: Accepted},
-		{name: "as the typing player, still a rejection", contract: `{"runs_as": "player", "writes": [{"prop": "dobj.*", "type": "any"}]}`,
+		{name: "as the typing player, still a rejection", contract: `{"runs_as": "player", "writes": [{"object": "dobj", "prop": "*", "type": "any"}]}`,
 			acting: true, b: &Bindings{This: fran, Caller: fran, Dobj: brass, Iobj: world.Nothing},
 			doc:  doc1(`{"op": "set_prop", "obj": "dobj", "prop": "lit", "value": true}`),
 			want: RejectedInvariant, detail: "already defines lit"},
@@ -372,8 +372,8 @@ func TestOneDefinitionPerName(t *testing.T) {
 // where the typing player may write; where the player may not, it is a
 // refusal with a message for the player, not a rejection.
 func TestRunsAsPlayer(t *testing.T) {
-	describe := `{"runs_as": "player", "writes": [{"prop": "dobj.description", "type": "string"}], "messages": ["caller"]}`
-	set := `{"runs_as": "player", "writes": [{"prop": "*.*", "type": "any"}], "messages": ["caller"]}`
+	describe := `{"runs_as": "player", "writes": [{"object": "dobj", "prop": "description", "type": "string"}], "messages": ["caller"]}`
+	set := `{"runs_as": "player", "writes": [{"object": "*", "prop": "*", "type": "any"}], "messages": ["caller"]}`
 	at := func(dobj world.ObjID) *Bindings {
 		return &Bindings{This: fran, Caller: fran, Dobj: dobj, Iobj: world.Nothing}
 	}
@@ -383,9 +383,9 @@ func TestRunsAsPlayer(t *testing.T) {
 		{name: "describe your own lamp", contract: describe, principal: fran, acting: true, b: at(lamp), doc: desc, want: Accepted},
 		{name: "describe Michelle's chest", contract: describe, principal: fran, acting: true, b: at(chest), doc: desc,
 			want: Refused, detail: "You may not change the description of the chest."},
-		{name: "the same write as the wizard owner", contract: `{"writes": [{"prop": "dobj.description", "type": "string"}]}`,
+		{name: "the same write as the wizard owner", contract: `{"writes": [{"object": "dobj", "prop": "description", "type": "string"}]}`,
 			principal: wiz, b: at(chest), doc: desc, want: Accepted},
-		{name: "a non-acting method is rejected, not refused", contract: `{"writes": [{"prop": "dobj.description", "type": "string"}]}`,
+		{name: "a non-acting method is rejected, not refused", contract: `{"writes": [{"object": "dobj", "prop": "description", "type": "string"}]}`,
 			principal: fran, b: at(chest), doc: desc, want: RejectedPerms},
 		{name: "@set on your own object", contract: set, principal: fran, acting: true, b: at(world.Nothing),
 			doc: doc1(`{"op": "set_prop", "obj": "#1023", "prop": "title", "value": "the Lamp"}`), want: Accepted},
@@ -407,7 +407,7 @@ func TestRunsAsPlayer(t *testing.T) {
 func TestCreate(t *testing.T) {
 	dispenser := `{"creates": [{"parent": "$thing", "max": 2}],
 	               "moves": [{"object": "created", "to": ["caller"]}],
-	               "writes": [{"prop": "created.description", "type": "string"}, {"prop": "this.last", "type": "any"}],
+	               "writes": [{"object": "created", "prop": "description", "type": "string"}, {"object": "this", "prop": "last", "type": "any"}],
 	               "messages": ["caller", "created"]}`
 	coin := `{"op": "create", "ref": "#new1", "parent": "$thing", "name": "silver coin"}`
 	runCases(t, []vcase{
@@ -549,7 +549,7 @@ func TestQuotaFromAccounts(t *testing.T) {
 // aliases are applied to Outcome.After, which the engine commits (M4).
 func TestNameAndAliasesApplied(t *testing.T) {
 	w := newWorld(t)
-	out := Validate(lampInput(t, w, `{"writes": [{"prop": "this.name", "type": "any"}, {"prop": "this.aliases", "type": "any"}]}`,
+	out := Validate(lampInput(t, w, `{"writes": [{"object": "this", "prop": "name", "type": "any"}, {"object": "this", "prop": "aliases", "type": "any"}]}`,
 		`{"result": "ok", "effects": [
 		    {"op": "set_prop", "obj": "this", "prop": "name", "value": "old lamp"},
 		    {"op": "set_prop", "obj": "this", "prop": "aliases", "value": ["lamp", "relic"]}]}`))

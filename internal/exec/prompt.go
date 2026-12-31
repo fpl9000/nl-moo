@@ -252,7 +252,7 @@ The effects document is one JSON object with these keys and no others:
 }
 
 Each effect is one of:
-- {"op": "set_prop", "obj": OBJECT, "prop": "name", "value": any JSON value}: set a property. The contract's "writes" lists the properties you may set and the type of each.
+- {"op": "set_prop", "obj": OBJECT, "prop": "name", "value": any JSON value}: set a property. The contract's "writes" lists the properties you may set and the type of each: copy an entry's "object" into "obj" and its "prop" into "prop". An entry whose "prop" is "*" allows any property of its object; write the actual property's name, never "*".
 - {"op": "move", "obj": OBJECT, "to": OBJECT}: move an object. The contract's "moves" lists what may move where. "to" may be "#-1" to put the object nowhere.
 - {"op": "create", "ref": "#new1", "parent": OBJECT, "name": "silver coin"}: create an object, only when the contract has "creates". Number the refs #new1, #new2, ... and use a ref wherever a later effect or message needs the new object. A new object starts nowhere; move it to place it.
 Use no other op.

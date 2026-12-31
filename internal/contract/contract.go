@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/fpl9000/nl-moo/internal/world"
 )
@@ -54,10 +55,26 @@ type ValueRule struct {
 }
 
 // WriteRule allows writing one property, or with a wildcard many (§7.2,
-// §7.8).
+// "How a WriteRule names a property"; §7.8). It names its object and its
+// property in two fields, as a MoveRule or CallRule names its object and a
+// set_prop effect names its target, so an effect copies a rule's fields as
+// they are: {"object": "this", "prop": "lit"} covers {"obj": "this",
+// "prop": "lit"}.
 type WriteRule struct {
-	Prop *Selector // a property selector
+	Object *Selector // an object selector, or the wildcard * (wizard-owned only)
+	Prop   string    // a property name, or the property wildcard * (wizard-owned only)
 	ValueRule
+}
+
+// PropWildcard is the property wildcard: a WriteRule whose Prop is
+// PropWildcard covers any property of its object (§7.8).
+const PropWildcard = "*"
+
+// CoversName reports whether the rule's Prop covers the property name: the
+// same name, or any name for the property wildcard. Names are
+// case-sensitive, as everywhere else (§7.8).
+func (w *WriteRule) CoversName(name string) bool {
+	return w.Prop == PropWildcard || w.Prop == name
 }
 
 // MoveRule allows moving one object to any of a list of destinations.
@@ -111,7 +128,7 @@ type EffectContract struct {
 // ParseContract reads a contract from its JSON form, as stored in the
 // methods.contract column and shown by @show:
 //
-//	{"writes":   [{"prop": "this.lit", "type": "boolean"}],
+//	{"writes":   [{"object": "this", "prop": "lit", "type": "boolean"}],
 //	 "moves":    [{"object": "#412", "to": ["caller.location"]}],
 //	 "creates":  [{"parent": "$thing", "max": 1}],
 //	 "messages": ["caller", "caller.location"],
@@ -145,23 +162,32 @@ func ParseContract(data []byte) (*EffectContract, error) {
 	}
 	for i, r := range writes {
 		where := fmt.Sprintf("contract.writes[%d]", i)
-		o, err := readObject(r, where, "prop", "type", "range", "tolerance", "compare")
+		o, err := readObject(r, where, "object", "prop", "type", "range", "tolerance", "compare")
 		if err != nil {
 			return nil, err
 		}
-		text, _, err := o.str("prop", true)
+		// prop is read first, so that a rule in the old joined form,
+		// {"prop": "this.lit"}, which has no object, gets a message that
+		// shows how to split it rather than "missing field object".
+		prop, _, err := o.str("prop", true)
 		if err != nil {
 			return nil, err
 		}
-		sel, err := Parse(text, PropertySel)
+		if prop != PropWildcard && !IsName(prop) {
+			if obj, name, ok := splitJoinedProp(prop); ok {
+				return nil, parseErr(o.at("prop"), "%q is not a property name; name the object and the property separately, as in {\"object\": %q, \"prop\": %q}", prop, obj, name)
+			}
+			return nil, parseErr(o.at("prop"), "%q is not a property name or the wildcard *", prop)
+		}
+		obj, err := requiredSelector(o, "object")
 		if err != nil {
-			return nil, parseErr(o.at("prop"), "%v", err)
+			return nil, err
 		}
 		vr, err := parseValueRule(o)
 		if err != nil {
 			return nil, err
 		}
-		c.Writes = append(c.Writes, WriteRule{Prop: sel, ValueRule: vr})
+		c.Writes = append(c.Writes, WriteRule{Object: obj, Prop: prop, ValueRule: vr})
 	}
 
 	moves, err := top.list("moves")
@@ -297,6 +323,25 @@ func ParseContract(data []byte) (*EffectContract, error) {
 	return c, nil
 }
 
+// splitJoinedProp splits a property named the old way, as one dotted path
+// such as "this.lit" or "*.*", into its object part and its property name,
+// for the message that says how to write it now. ok is false when s does
+// not look like such a path.
+func splitJoinedProp(s string) (obj, name string, ok bool) {
+	i := strings.LastIndexByte(s, '.')
+	if i <= 0 || i == len(s)-1 {
+		return "", "", false
+	}
+	obj, name = s[:i], s[i+1:]
+	if name != PropWildcard && !IsName(name) {
+		return "", "", false
+	}
+	if _, err := Parse(obj, ObjectSel); err != nil {
+		return "", "", false
+	}
+	return obj, name, true
+}
+
 // requiredSelector reads field k of o as an object selector.
 func requiredSelector(o *object, k string) (*Selector, error) {
 	text, _, err := o.str(k, true)
@@ -399,11 +444,14 @@ func (c *EffectContract) Check(ctx SaveContext) error {
 	}
 	for i, w := range c.Writes {
 		what := fmt.Sprintf("writes[%d]", i)
-		if err := check(w.Prop, what); err != nil {
+		if err := check(w.Object, what+".object"); err != nil {
 			return err
 		}
-		if world.IsReadOnlyName(w.Prop.Prop) {
-			return fmt.Errorf("%s: %q cannot be written by any method; it is kept by the server", what, w.Prop.Text)
+		if w.Prop == PropWildcard && !ctx.WizardOwned {
+			return fmt.Errorf("%s.prop: only a wizard-owned method's contract may use the property wildcard *", what)
+		}
+		if world.IsReadOnlyName(w.Prop) {
+			return fmt.Errorf("%s.prop: %q cannot be written by any method; it is kept by the server", what, w.Prop)
 		}
 	}
 	for i, m := range c.Moves {
