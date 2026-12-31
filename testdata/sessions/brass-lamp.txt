@@ -3,9 +3,10 @@
 # both Fran and Michelle, with the prose the interpreter wrote. Rubbing it
 # again finds it cold. The interpreter's answers come from the replay
 # cassette brass-lamp.json, so this runs offline. They were recorded on
-# Dec 26, 2026 through the manual provider (design §14.5), each written by
-# a fresh Claude session that saw only the prompt, so they are not the
-# configured model's; issue #78 asks for them to be re-recorded from it.
+# Dec 30, 2026 through the manual provider (design §14.5), after issue #81
+# split the contract's writes entries, each written by a fresh Claude session
+# that saw only the prompt, so they are not the configured model's; issue
+# #78 asks for them to be re-recorded from it.
 @cassette brass-lamp.json
 
 @player Fran secret
@@ -27,8 +28,8 @@ ada< Set.
 ada>! @program/raw lamp.rub
 ada>! {"signature": "this none none",
 ada>!  "body": "When someone rubs the lamp: if `this.genie_present` is true, narrate the genie (#23) billowing out of the spout in purple smoke, set `this.genie_present` to false, set `this.description` to \"A brass lamp, its surface now cold and tarnished.\", and move #23 into the rubber's location. If `this.genie_present` is false, tell the rubber the lamp merely feels cold, and mention faint scratches near the spout if they examine closely. Never produce the genie twice.",
-ada>!  "contract": {"writes": [{"prop": "this.genie_present", "type": "boolean"},
-ada>!                         {"prop": "this.description", "type": "string"}],
+ada>!  "contract": {"writes": [{"object": "this", "prop": "genie_present", "type": "boolean"},
+ada>!                         {"object": "this", "prop": "description", "type": "string"}],
 ada>!               "moves": [{"object": "#23", "to": ["caller.location"]}],
 ada>!               "messages": ["caller", "caller.location"],
 ada>!               "calls": [], "random": false},
@@ -48,15 +49,15 @@ ada< Fran takes the brass lamp.
 # read the room's line.
 fran> rub lamp
 fran< You rub the brass lamp...
-fran< The brass lamp shudders in your hands, and thick purple smoke billows from its
-fran< spout. The smoke swirls and gathers into the shape of a genie, which hovers
-fran< before you as the lamp grows cold and tarnished.
+fran< Purple smoke billows from the spout of the brass lamp, curling and thickening
+fran< until a genie takes shape within it, hovering before you. The lamp's surface
+fran< goes cold and tarnished in your hands.
 fran<.
-michelle< Fran rubs the brass lamp, and thick purple smoke billows from its spout. The
-michelle< smoke swirls and gathers into the shape of a genie, which hovers in the air.
+michelle< Purple smoke billows from the spout of the brass lamp in Fran's hands, and out
+michelle< of it a genie takes shape, hovering in the air.
 michelle<.
-ada< Fran rubs the brass lamp, and thick purple smoke billows from its spout. The
-ada< smoke swirls and gathers into the shape of a genie, which hovers in the air.
+ada< Purple smoke billows from the spout of the brass lamp in Fran's hands, and out
+ada< of it a genie takes shape, hovering in the air.
 ada<.
 
 michelle> look
@@ -67,8 +68,12 @@ michelle< You see Wizard, an oak chest, Fran, Ada and a genie here.
 # The genie never appears twice.
 fran> rub lamp
 fran< You rub the brass lamp...
-fran< The brass lamp merely feels cold beneath your fingers. Nothing else happens.
+fran< The brass lamp merely feels cold beneath your hand. Looking closely, you notice
+fran< faint scratches near the spout.
 fran<.
+michelle< Fran rubs the brass lamp, but nothing happens.
 michelle<.
+ada< Fran rubs the brass lamp, but nothing happens.
+ada<.
 fran> look lamp
 fran< A brass lamp, its surface now cold and tarnished.

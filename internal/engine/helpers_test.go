@@ -125,10 +125,10 @@ func (f *fixture) do(t testing.TB, fn TxFunc) *Result {
 
 // lampContract is what the lamp's method may do in these tests.
 const lampContract = `{
-  "writes":   [ { "prop": "this.lit", "type": "boolean" },
-                { "prop": "this.secret", "type": "string" },
-                { "prop": "this.description", "type": "string" },
-                { "prop": "this.name", "type": "string" } ],
+  "writes":   [ { "object": "this", "prop": "lit", "type": "boolean" },
+                { "object": "this", "prop": "secret", "type": "string" },
+                { "object": "this", "prop": "description", "type": "string" },
+                { "object": "this", "prop": "name", "type": "string" } ],
   "moves":    [ { "object": "this", "to": ["caller", "caller.location"] },
                 { "object": "#%d", "to": ["caller.location"] } ],
   "creates":  [ { "parent": "$thing", "max": 1 } ],

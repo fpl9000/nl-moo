@@ -186,9 +186,9 @@ func (b *builder) prop(id world.ObjID, name string) {
 
 // contractObjectSelectors lists the object selectors of a contract that
 // name one object and can be resolved before the execution runs, in the
-// order the contract gives them, each once: the object part of each
-// WriteRule, each MoveRule's object and destinations, each CreateRule's
-// parent, each Messages entry and each CallRule's object. The wildcard,
+// order the contract gives them, each once: the object of each WriteRule,
+// each MoveRule's object and destinations, each CreateRule's parent, each
+// Messages entry and each CallRule's object. The wildcard,
 // created and placeholders name no object yet and are left out.
 func contractObjectSelectors(c *contract.EffectContract) []string {
 	if c == nil {
@@ -210,9 +210,7 @@ func contractObjectSelectors(c *contract.EffectContract) []string {
 		}
 	}
 	for _, w := range c.Writes {
-		if w.Prop != nil && w.Prop.Root != contract.RootWildcard {
-			add(w.Prop.ObjectPart())
-		}
+		add(w.Object)
 	}
 	for _, m := range c.Moves {
 		add(m.Object)

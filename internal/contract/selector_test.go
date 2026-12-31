@@ -38,7 +38,8 @@ func TestParseSelector(t *testing.T) {
 		{"caller .location", ObjectSel, false}, // no spaces inside
 		{"caller.location ", ObjectSel, true},  // but trimmed at the ends
 		{"*.location", ObjectSel, false},       // * takes no steps
-		{"this.*", ObjectSel, false},           // only a property selector ends in .*
+		{"this.*", ObjectSel, false},           // * goes in a WriteRule's prop field
+		{"*.*", ObjectSel, false},              // likewise
 		{"this.contents[*]", ObjectSel, false}, // no fan-out outside Reads
 		{"prep", ObjectSel, false},             // an expression root only
 		{"result.value", ObjectSel, false},     // likewise
@@ -57,20 +58,8 @@ func TestParseSelector(t *testing.T) {
 		{"this.héllo", ObjectSel, false},       // ASCII names only
 		{"this.location.owner.location", ObjectSel, true},
 
-		// Property selectors.
-		{"this.gold", PropertySel, true},
-		{"caller.location.description", PropertySel, true},
-		{"*.gold", PropertySel, true},
-		{"dobj.*", PropertySel, true},
-		{"*.*", PropertySel, true},
-		{"created.description", PropertySel, true},
-		{"this", PropertySel, false},                  // no property name
-		{"*", PropertySel, false},                     //
-		{"*.location.gold", PropertySel, false},       // after * only the name
-		{"this.*.gold", PropertySel, false},           // * only last
-		{"args.gold", PropertySel, false},             // args alone is no object
-		{"args.target.gold", PropertySel, true},       //
-		{"this.contents[*].name", PropertySel, false}, //
+		{"this.*.gold", ObjectSel, false}, // * is never a step
+		{"args.target", ObjectSel, true},  //
 
 		// Read selectors.
 		{"this.location.contents", ReadSel, true},
@@ -98,15 +87,12 @@ func TestParseSelector(t *testing.T) {
 
 // TestParseSelectorParts checks the parsed form of a few selectors.
 func TestParseSelectorParts(t *testing.T) {
-	s, err := Parse("caller.location.description", PropertySel)
+	s, err := Parse("caller.location", ObjectSel)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Root != RootCaller || len(s.Steps) != 1 || s.Steps[0].Name != "location" || s.Prop != "description" {
+	if s.Root != RootCaller || len(s.Steps) != 1 || s.Steps[0].Name != "location" || s.Kind != ObjectSel {
 		t.Errorf("parsed %+v", s)
-	}
-	if op := s.ObjectPart(); op.Text != "caller.location" || op.Kind != ObjectSel {
-		t.Errorf("ObjectPart = %+v", op)
 	}
 	if s, _ := Parse("#412", ObjectSel); s.Root != RootObjID || s.ID != 412 {
 		t.Errorf("parsed %+v", s)
@@ -145,7 +131,6 @@ func TestCheckSelectorPlaces(t *testing.T) {
 		{"event in a hook", "event.object", ObjectSel, InEffect, hook, true},
 		{"event in a command", "event.object", ObjectSel, InContract, plain, false},
 		{"created in a contract", "created", ObjectSel, InContract, plain, true},
-		{"created property in a contract", "created.description", PropertySel, InContract, plain, true},
 		{"created in an effect", "created", ObjectSel, InEffect, plain, false},
 		{"created with steps", "created.location", ObjectSel, InContract, plain, false},
 		{"placeholder in an effect", "#new1", ObjectSel, InEffect, plain, true},
@@ -156,17 +141,10 @@ func TestCheckSelectorPlaces(t *testing.T) {
 		{"wildcard in a wizard contract", "*", ObjectSel, InContract, wizard, true},
 		{"wildcard in a plain contract", "*", ObjectSel, InContract, plain, false},
 		{"wildcard in an effect", "*", ObjectSel, InEffect, wizard, false},
-		{"property wildcard, wizard", "dobj.*", PropertySel, InContract, wizard, true},
-		{"property wildcard, plain", "dobj.*", PropertySel, InContract, plain, false},
-		{"double wildcard, plain", "*.*", PropertySel, InContract, plain, false},
-		{"object wildcard property, plain", "*.gold", PropertySel, InContract, plain, false},
-		{"property selector in an effect", "this.gold", PropertySel, InEffect, plain, false},
 		{"read selector in a contract", "this.name", ReadSel, InContract, plain, false},
 		{"object selector in reads", "this.name", ObjectSel, InReads, plain, false},
 		{"8 steps", "this.a.b.c.d.e.f.g.h", ObjectSel, InContract, plain, true},
 		{"9 steps", "this.a.b.c.d.e.f.g.h.i", ObjectSel, InContract, plain, false},
-		{"8 steps with the property", "this.a.b.c.d.e.f.g.h", PropertySel, InContract, plain, true},
-		{"9 steps with the property", "this.a.b.c.d.e.f.g.h.i", PropertySel, InContract, plain, false},
 		{"2 fan-outs", "this.contents[*].contents[*].name", ReadSel, InReads, plain, true},
 		{"3 fan-outs", "this.contents[*].contents[*].contents[*]", ReadSel, InReads, plain, false},
 		{"cap 100", "this.contents[*:100]", ReadSel, InReads, plain, true},

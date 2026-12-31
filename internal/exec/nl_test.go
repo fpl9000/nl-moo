@@ -37,8 +37,8 @@ const lampBody = "When someone rubs the lamp: if `this.genie_present` is true, n
 
 // lampContract is the contract of §7.1.
 const lampContract = `{
-  "writes":   [ { "prop": "this.genie_present", "type": "boolean" },
-                { "prop": "this.description",   "type": "string" } ],
+  "writes":   [ { "object": "this", "prop": "genie_present", "type": "boolean" },
+                { "object": "this", "prop": "description",   "type": "string" } ],
   "moves":    [ { "object": "%v", "to": ["caller.location"] } ],
   "messages": [ "caller", "caller.location" ],
   "calls":    [],

@@ -303,7 +303,7 @@ func TestDefinitionRecheckAtCommit(t *testing.T) {
 		return Change{}, w.DefineProp(small, "glow", world.Property{Value: world.JSONValue(`1`), Owner: f.fran, Perms: world.PropRead})
 	})
 	in := f.lampInput(t, `{"result": "ok", "effects": [{"op": "set_prop", "obj": "this", "prop": "glow", "value": 2}]}`)
-	in.Contract.Writes = append(in.Contract.Writes, contract.WriteRule{Prop: mustSel(t, "this.glow"), ValueRule: contract.ValueRule{Type: "number"}})
+	in.Contract.Writes = append(in.Contract.Writes, contract.WriteRule{Object: mustSel(t, "this"), Prop: "glow", ValueRule: contract.ValueRule{Type: "number"}})
 	res, err := f.e.CommitEffects(context.Background(), EffectsRequest{Input: in, Reads: snap.NewReadSet(), Actor: f.fran})
 	must(t, err)
 	if res.Status != StatusRejected || res.Outcome.Verdict != contract.RejectedInvariant || !strings.Contains(res.Outcome.Detail, "already defines glow") {
@@ -313,7 +313,7 @@ func TestDefinitionRecheckAtCommit(t *testing.T) {
 
 func mustSel(t *testing.T, s string) *contract.Selector {
 	t.Helper()
-	sel, err := contract.Parse(s, contract.PropertySel)
+	sel, err := contract.Parse(s, contract.ObjectSel)
 	must(t, err)
 	return sel
 }

@@ -62,7 +62,7 @@ func FuzzParseEffectsDoc(f *testing.F) {
 // permission and invariant checks instead of stopping at the contract.
 // Validate does not apply save-time checks, so a non-wizard may hold it
 // here.
-const permissive = `{"writes": [{"prop": "*.*", "type": "any"}],
+const permissive = `{"writes": [{"object": "*", "prop": "*", "type": "any"}],
   "moves": [{"object": "*", "to": ["*"]}],
   "creates": [{"parent": "*", "max": 3}],
   "messages": ["*"],

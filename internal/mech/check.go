@@ -300,7 +300,7 @@ func (ck *checker) setProp(e *EffectTmpl) error {
 		return fmt.Errorf("%s: %s cannot be written by any method; it is kept by the server", e.where, e.Prop)
 	}
 	matches := func(w contract.WriteRule) bool {
-		obj := w.Prop.ObjectPart()
+		obj := w.Object
 		objOK := false
 		switch {
 		case e.ObjExpr != nil:
@@ -312,9 +312,9 @@ func (ck *checker) setProp(e *EffectTmpl) error {
 			return false
 		}
 		if e.PropExpr != nil {
-			return w.Prop.Prop == "*"
+			return w.Prop == contract.PropWildcard
 		}
-		return w.Prop.Prop == "*" || w.Prop.Prop == e.Prop
+		return w.CoversName(e.Prop)
 	}
 	var rule *contract.WriteRule
 	for i := range ck.c.Writes {

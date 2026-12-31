@@ -81,7 +81,8 @@ fran<   Contract:
 fran<     {
 fran<       "writes": [
 fran<         {
-fran<           "prop": "this.open",
+fran<           "object": "this",
+fran<           "prop": "open",
 fran<           "type": "boolean"
 fran<         }
 fran<       ],

@@ -44,10 +44,10 @@ const debitOK = `{"v": 1, "cases": [
  "else": {"result": "ok", "effects": [{"op": "set_prop", "obj": "this", "prop": "coins", "expr": "this.coins + 1"}],
    "return": "this.coins + 1"}}`
 
-const debitContract = `{"writes": [{"prop": "this.coins", "type": "number"}],
+const debitContract = `{"writes": [{"object": "this", "prop": "coins", "type": "number"}],
   "messages": ["caller.location"], "returns": {"type": "number"}}`
 
-const buyContract = `{"writes": [{"prop": "this.ready", "type": "boolean"}, {"prop": "this.paid", "type": "number"}],
+const buyContract = `{"writes": [{"object": "this", "prop": "ready", "type": "boolean"}, {"object": "this", "prop": "paid", "type": "number"}],
   "moves": [{"object": "SODA", "to": ["caller"]}],
   "calls": [{"object": "SLOT", "method": "debit"}],
   "messages": ["caller", "caller.location"]}`
@@ -345,7 +345,7 @@ func TestLockExample(t *testing.T) {
 
 // paint is a wizard-owned command on #7 that acts as the typing player
 // (§4.4): it sets a property named in args on dobj, and can make a thing.
-const paintContract = `{"runs_as": "player", "writes": [{"prop": "dobj.*", "type": "any"}],
+const paintContract = `{"runs_as": "player", "writes": [{"object": "dobj", "prop": "*", "type": "any"}],
   "creates": [{"parent": "$thing", "max": 1}], "moves": [{"object": "created", "to": ["caller", "dobj"]}],
   "messages": ["caller"]}`
 
